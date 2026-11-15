@@ -1,7 +1,7 @@
 // ---------- 买断许可 ----------
 function licenseModeText(st) {
   if (!st) return "读取中…";
-  if (st.mode === "development") return "开发版";
+  if (st.mode === "development") return "开放版";
   if (st.mode === "active") return "已激活";
   if (st.mode === "trial") {
     return st.trial_days_left != null ? "试用剩余 " + st.trial_days_left + " 天" : "试用中";
@@ -15,6 +15,14 @@ function renderLicense() {
   const st = STATE && STATE.license;
   if (!st) return;
   const label = licenseModeText(st);
+  // 开放版：不注入公钥的构建不启用校验，隐藏激活入口，只展示状态
+  const openBuild = st.mode === "development" && !st.configured;
+  const title = document.getElementById("license-title");
+  if (title) title.textContent = openBuild ? "开放版" : "买断许可";
+  const field = document.getElementById("license-key-field");
+  if (field) field.style.display = openBuild ? "none" : "";
+  const activate = document.getElementById("license-activate");
+  if (activate) activate.style.display = openBuild ? "none" : "";
   const btn = document.getElementById("license-btn");
   if (btn) {
     btn.textContent = "许可：" + label;
@@ -55,7 +63,7 @@ function renderLicense() {
     }
     if (st.machine) lines.push("本机指纹：" + st.machine);
     if (st.mode === "development") {
-      lines.push("此构建未启用许可校验，所有功能可用。");
+      lines.push("此构建未启用许可校验，所有功能可用，无需激活。");
     }
     current.textContent = lines.join("\n");
   }

@@ -89,6 +89,9 @@ def cmd_install_app(args):
     notices = os.path.join(root, "THIRD_PARTY_NOTICES.md")
     if os.path.isfile(notices):
         shutil.copy2(notices, os.path.join(res, "THIRD_PARTY_NOTICES.md"))
+    project_license = os.path.join(root, "LICENSE")
+    if os.path.isfile(project_license):
+        shutil.copy2(project_license, os.path.join(res, "LICENSE"))
     license_key = os.path.join(root, "assets", "license_public_key.pem")
     if os.path.isfile(license_key):
         os.makedirs(os.path.join(res, "assets"), exist_ok=True)

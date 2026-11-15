@@ -41,6 +41,9 @@ def build(out):
         notices = ROOT / "THIRD_PARTY_NOTICES.md"
         if notices.is_file():
             shutil.copy2(notices, stage / "THIRD_PARTY_NOTICES.md")
+        project_license = ROOT / "LICENSE"
+        if project_license.is_file():
+            shutil.copy2(project_license, stage / "LICENSE")
         third_party = ROOT / "assets" / "third_party"
         if third_party.is_dir():
             shutil.copytree(third_party, stage / "third_party", ignore=IGNORE)

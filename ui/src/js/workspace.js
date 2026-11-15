@@ -169,7 +169,7 @@ function _upBusy(busy) {
   });
 }
 function _upRight(data) {
-  if (data.license_mode === "development") return "开发版 · 不受更新窗口限制";
+  if (data.license_mode === "development") return "开放版 · 不受更新窗口限制";
   return data.updates_active
     ? "更新权益有效至 " + (data.updates_until_text || "未知")
     : "更新权益已到期，取回升级包会被拒绝";

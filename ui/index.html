@@ -4879,13 +4879,13 @@ body[data-page="system"] .main { padding-bottom: 48px; }
   </div>
 </div>
 
-<!-- ======= 买断许可 ======= -->
+<!-- ======= 许可（发行构建启用；开放版只展示状态） ======= -->
 <div class="overlay" id="license-overlay">
   <div class="modal" style="width:540px">
-    <div class="modal-title">买断许可</div>
+    <div class="modal-title" id="license-title">买断许可</div>
     <div class="modal-sub" id="license-summary">读取中…</div>
     <div class="license-current" id="license-current"></div>
-    <div class="field">
+    <div class="field" id="license-key-field">
       <label>许可密钥</label>
       <textarea id="license-key" class="license-key" rows="4" placeholder="PWV1.…（购买后由卖家发送，整段粘贴）" autocomplete="off" spellcheck="false"></textarea>
     </div>
@@ -7732,7 +7732,7 @@ document.addEventListener("keydown", e => {
 // ---------- 买断许可 ----------
 function licenseModeText(st) {
   if (!st) return "读取中…";
-  if (st.mode === "development") return "开发版";
+  if (st.mode === "development") return "开放版";
   if (st.mode === "active") return "已激活";
   if (st.mode === "trial") {
     return st.trial_days_left != null ? "试用剩余 " + st.trial_days_left + " 天" : "试用中";
@@ -7746,6 +7746,14 @@ function renderLicense() {
   const st = STATE && STATE.license;
   if (!st) return;
   const label = licenseModeText(st);
+  // 开放版：不注入公钥的构建不启用校验，隐藏激活入口，只展示状态
+  const openBuild = st.mode === "development" && !st.configured;
+  const title = document.getElementById("license-title");
+  if (title) title.textContent = openBuild ? "开放版" : "买断许可";
+  const field = document.getElementById("license-key-field");
+  if (field) field.style.display = openBuild ? "none" : "";
+  const activate = document.getElementById("license-activate");
+  if (activate) activate.style.display = openBuild ? "none" : "";
   const btn = document.getElementById("license-btn");
   if (btn) {
     btn.textContent = "许可：" + label;
@@ -7786,7 +7794,7 @@ function renderLicense() {
     }
     if (st.machine) lines.push("本机指纹：" + st.machine);
     if (st.mode === "development") {
-      lines.push("此构建未启用许可校验，所有功能可用。");
+      lines.push("此构建未启用许可校验，所有功能可用，无需激活。");
     }
     current.textContent = lines.join("\n");
   }
@@ -8002,7 +8010,7 @@ function _upBusy(busy) {
   });
 }
 function _upRight(data) {
-  if (data.license_mode === "development") return "开发版 · 不受更新窗口限制";
+  if (data.license_mode === "development") return "开放版 · 不受更新窗口限制";
   return data.updates_active
     ? "更新权益有效至 " + (data.updates_until_text || "未知")
     : "更新权益已到期，取回升级包会被拒绝";

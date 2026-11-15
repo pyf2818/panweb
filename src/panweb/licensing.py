@@ -1,9 +1,9 @@
-"""买断制离线许可：试用、激活、机器绑定与更新权益。
+"""离线许可：试用、激活、机器绑定与更新权益（仅发行构建启用）。
 
 许可密钥格式：PWV1.<base64url(payload)>.<base64url(signature)>
 签名算法：RSA PKCS#1 v1.5 + SHA-256（公钥内置，无联网校验）。
-缺省 fail-closed：没有可用公钥时拒绝发布；只有显式 PANWEB_LICENSE_OFF=1
-才进入开发模式。发行版由构建者注入公钥。
+缺省开放：没有可用公钥的构建不限制功能（工具版），可显式设置
+PANWEB_LICENSE_OFF=1 保持一致；只有注入公钥的构建才启用试用与激活校验。
 """
 import base64
 import hashlib
@@ -223,20 +223,8 @@ def _fmt_date(ts):
 
 
 def _dev_mode():
-    """只有显式开关才跳过许可；配置缺失不能等于自动授权。"""
+    """显式开关：跳过许可校验。"""
     return os.environ.get("PANWEB_LICENSE_OFF") == "1"
-
-
-def _misconfigured_status():
-    return {"mode": "misconfigured", "configured": False, "can_publish": False,
-            "activation_required": False, "edition": None, "license_id": None,
-            "machine": machine_id(), "devices": None,
-            "updates_until": None, "updates_until_text": "",
-            "updates_active": False, "trial_ends": None,
-            "trial_ends_text": "", "trial_days_left": None,
-            "message": "许可校验未配置：本构建没有可用公钥，已拒绝发布",
-            "hint": "发行版请注入 PANWEB_LICENSE_PUBKEY 或内置公钥；"
-                    "源码开发需显式设置 PANWEB_LICENSE_OFF=1"}
 
 
 def _dev_status():
@@ -246,16 +234,17 @@ def _dev_status():
             "updates_until": None, "updates_until_text": "",
             "updates_active": True, "trial_ends": None,
             "trial_ends_text": "", "trial_days_left": None,
-            "message": "开发版 · 未启用许可校验",
-            "hint": "发行构建注入公钥后自动启用试用与激活"}
+            "message": "开放版 · 未启用许可校验",
+            "hint": "无需激活，所有功能可用"}
 
 
 def license_status(start_trial=True):
-    """返回许可状态。配置公钥后首次调用即开始试用。"""
-    if _dev_mode():
+    """返回许可状态。
+
+    未注入公钥的构建按开放版处理，不限制发布；注入公钥的发行构建
+    首次调用即开始试用。"""
+    if _dev_mode() or not public_key_pem():
         return _dev_status()
-    if not public_key_pem():
-        return _misconfigured_status()
     data = _load_file()
     rec = data.get("license")
     base = {"configured": True, "machine": machine_id(),
@@ -320,12 +309,12 @@ def license_status(start_trial=True):
 
 
 def activate_license(key):
+    """激活许可（仅发行构建）：无公钥的开放版没有可激活对象。"""
     pem = public_key_pem()
     if not pem:
         raise PanwebError(3, "license_not_configured",
-                          "许可公钥缺失，无法激活",
-                          "发行版需注入/内置公钥；源码开发需显式设置 "
-                          "PANWEB_LICENSE_OFF=1")
+                          "当前构建未启用许可校验，无需激活",
+                          "如需启用许可，请在发行构建中注入许可公钥")
     try:
         payload = verify_license_key(key)
     except LicenseError as e:

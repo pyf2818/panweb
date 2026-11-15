@@ -28,6 +28,10 @@ if [ -f "$DIR/THIRD_PARTY_NOTICES.md" ]; then
   cp -R "$DIR/assets/third_party" "$HOME/.panweb/third_party"
 fi
 
+if [ -f "$DIR/LICENSE" ]; then
+  cp "$DIR/LICENSE" "$HOME/.panweb/LICENSE"
+fi
+
 PYTHON="$(command -v python3 || true)"
 if [ -z "$PYTHON" ]; then
   echo "⚠️  运行前提: 缺少 python3（python3 3.9+ 才能运行 panweb）"
