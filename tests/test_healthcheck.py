@@ -1,5 +1,6 @@
 """远程自检的探测与结论翻译：不联网也能验证"看到什么 → 说什么"。"""
 import unittest
+import urllib.request
 
 from helpers import (PUBLIC_HOST, GOOD_PAGE, LOGIN_PAGE, AlwaysForbidden,
                      FakeApp, HostGate, free_port, serve, stop_server)
@@ -14,6 +15,25 @@ def root(status=200, body=GOOD_PAGE, headers=None, length=None, error=None):
 
 def codes(signals):
     return [s["code"] for s in signals]
+
+
+class ProxyBypassTests(unittest.TestCase):
+    """系统代理不能接管回环探测：否则本机自检会被代理拖到超时。"""
+
+    def test_local_targets_are_marked_local(self):
+        for url in ("http://127.0.0.1:8000/", "http://localhost:1/",
+                    "http://127.0.0.2:9/x", "http://nas.local/",
+                    "http://[::1]:8080/"):
+            self.assertTrue(healthcheck._is_local_url(url), url)
+        self.assertFalse(healthcheck._is_local_url("https://example.com/"))
+
+    def test_local_opener_disables_proxy_and_public_keeps_default(self):
+        local = healthcheck._opener("http://127.0.0.1:8000/")
+        self.assertFalse([h for h in local.handlers
+                          if isinstance(h, urllib.request.ProxyHandler)])
+        public = healthcheck._opener("https://example.com/")
+        self.assertTrue([h for h in public.handlers
+                         if isinstance(h, urllib.request.ProxyHandler)])
 
 
 class DiagnoseTests(unittest.TestCase):

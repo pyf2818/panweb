@@ -103,6 +103,21 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def _is_local_url(url):
+    """本机/私网目标：必须直连，不能交给系统代理。"""
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    return (host in ("localhost", "::1") or host.startswith("127.")
+            or host.endswith(".local"))
+
+
+def _opener(url):
+    """默认跟随系统代理；本机目标显式绕开代理，否则系统代理会把回环流量带偏。"""
+    handlers = [_NoRedirect()]
+    if _is_local_url(url):
+        handlers.append(urllib.request.ProxyHandler({}))
+    return urllib.request.build_opener(*handlers)
+
+
 def _result(status, headers, body, final_url):
     text = body.decode("utf-8", "replace") if body else ""
     return {"status": status, "headers": dict(headers or {}), "body": text,
@@ -115,7 +130,7 @@ def probe(url, host=None, timeout=CHECK_TIMEOUT, hops=3, headers=None):
     404、403、500 都是结论而不是异常，必须带 body 回去 —— 应用往往就在这些响应里
     写着"请登录"。真正的网络故障才有 error。
     """
-    opener = urllib.request.build_opener(_NoRedirect())
+    opener = _opener(url)
     sent = dict(headers or {})
     if host:
         sent["Host"] = host

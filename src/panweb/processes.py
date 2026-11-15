@@ -110,7 +110,9 @@ def probe_http(port):
     try:
         req = urllib.request.Request("http://127.0.0.1:%d/" % port,
                                      headers={"User-Agent": "panweb-discover"})
-        with urllib.request.urlopen(req, timeout=1.2) as resp:
+        # 本机探测不能走系统代理（回环流量进代理会直接超时）
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=1.2) as resp:
             server = resp.headers.get("Server", "") or ""
             body = resp.read(8192).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:

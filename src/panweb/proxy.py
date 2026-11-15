@@ -387,11 +387,18 @@ class ProxyHandler(BaseHTTPRequestHandler):
                 pass
 
 
+class ProxyServer(ThreadingHTTPServer):
+    """公网访客可能瞬时并发涌入：默认 backlog 只有 5，突发时会被内核直接 reset。"""
+
+    daemon_threads = True
+    allow_reuse_address = True
+    request_queue_size = 128
+
+
 def run_internal_proxy(listen_port, target_port, serve_dir, entry_id):
     """代理子进程入口（阻塞）。"""
     ensure_private_dirs()
-    server = ThreadingHTTPServer(("127.0.0.1", listen_port), ProxyHandler)
-    server.daemon_threads = True
+    server = ProxyServer(("127.0.0.1", listen_port), ProxyHandler)
     server.target_port = target_port
     server.target_host = "127.0.0.1"
     server.serve_dir = serve_dir
