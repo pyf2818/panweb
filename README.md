@@ -1,6 +1,6 @@
 # panweb — 零服务器，把本机应用一键发布到公网
 
-当前版本 **1.6.0**（模块化架构 + 买断许可 + 真终端 / 诊断 / 更新 / 签名公证）。
+当前版本 **1.6.0**（模块化架构 + MIT 开源 + 真终端 / 诊断 / 更新 / 签名公证）。
 
 UUMit 的复刻版（逆向自 UUMit 客户端），用 **Cloudflare 快速隧道** 替代自建 frp 服务端：
 不需要申请服务器、不需要账号、不需要实名，一条命令把本机端口或文件夹发到公网。
@@ -35,7 +35,7 @@ panweb publish 3000 --share
 
 | | UUMit | panweb |
 | --- | --- | --- |
-| 费用 | 免费档 + 实名认证 | 商业发行版一次买断（14 天试用）；源码开发需显式 `PANWEB_LICENSE_OFF=1` 才不限制 |
+| 费用 | 免费档 + 实名认证 | 工具版免费开放（当前构建不启用许可校验） |
 | 需要服务器 | 否（平台方承担） | **否**（Cloudflare 边缘承担） |
 | 隧道内核 | frp（自建服务端） | cloudflared 快速隧道 |
 | 网址 | 固定设备子域名 | 每次发布随机（重启即变） |
@@ -142,9 +142,9 @@ src/panweb/             # 按职责分包，单文件均 < 500 行
   diagnostics           # 脱敏诊断包（打包后自审，混进密钥就拒绝出包）
   codesign              # Developer ID 签名 + 苹果公证（没配凭据退回 ad-hoc）
   update                # 检查 GitHub Releases / 取回升级包，受许可更新窗口约束
-  ui_server/ui_actions  # 控制台 HTTP 与 API
+  ui_server/ui_actions  # 控制台 HTTP 服务 + 动作 API（只读路由在 ui_get，预览在 ui_preview）
   jobs                  # 发布/启动等慢操作的后台任务与进度
-  licensing             # 离线买断许可
+  licensing             # 离线许可（仅发行构建启用，默认开放版不校验）
   cli/cli_commands      # 参数解析与调度 / 命令输出渲染
   cli_render/cli_input  # 输出渲染、stdin 口令与凭据读取
   mcp_server            # MCP stdio（发布工具异步 job + get_job + 结构化回执）
@@ -331,9 +331,10 @@ panweb status            # 查看运行状态（含后台 pid）
 
 Agent 会按技能里的安全规则执行（默认最窄、高危目标先确认）。
 
-## 买断许可（离线）
+## 许可校验（仅发行构建启用）
 
-商业发行版采用**一次买断、永久使用、含 1 年更新、默认 2 台设备**：
+源码与工具版不启用许可校验，所有功能开放使用。若需要商业发行版，可在构建时注入公钥，
+启用**一次买断、永久使用、含 1 年更新、默认 2 台设备**的离线许可：
 
 ```bash
 panweb license status                 # 试用天数 / 激活状态 / 本机指纹
@@ -344,9 +345,9 @@ panweb license deactivate             # 换机前解除本机绑定
 - 首次运行开始 **14 天试用**；到期后仍可查看/停止已有发布，但不能新建发布或云端托管。
 - **1 年更新**落在 `panweb update`：窗口内可取回新 dmg，窗口过期后命令直接拒绝（`license_expired`），已装版本继续可用不受影响——买断的"永久使用"与"限时更新"是两件事。
 - 许可是 RSA PKCS#1 v1.5 + SHA-256 离线签名，与本机指纹绑定；不建账号、不上传设备信息。
-- **许可默认 fail-closed**：仓库默认不含公钥，此时 `mode=misconfigured` 并**拒绝发布**；源码开发需显式设置 `PANWEB_LICENSE_OFF=1` 才进入 `development`。发行构建由所有者生成密钥并把公钥放到 `assets/license_public_key.pem` 后启用试用/激活校验。
+- **当前为工具版（开放使用）**：仓库默认不含公钥，此时 `mode=development`，不限制发布与云端托管，无需激活。发行构建由所有者生成密钥并把公钥放到 `assets/license_public_key.pem` 后启用试用/激活校验。
 - 卖家侧签发与构建流程：见 [docs/licensing.md](docs/licensing.md) 与 `tools/license_tool.py`。
-- 本仓库自身尚未声明 LICENSE；公开分发前请由所有者补充 EULA/版权声明。
+- 本仓库以 **MIT** 许可开源，见 [LICENSE](LICENSE)；随包分发的 cloudflared、二维码库等第三方组件许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 开发与测试
 

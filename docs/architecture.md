@@ -57,9 +57,11 @@ src/panweb/
   mcp_server.py             # MCP stdio 服务
   proxy.py                  # 内置代理子进程：口令门禁、分享页、转发、WebSocket、静态服务
   ui_server.py              # 控制台 HTTP 服务与路由
-  ui_actions.py             # 控制台 GET/POST 路由处理器
+  ui_get.py                 # 控制台只读 API（GET 路由）
+  ui_actions.py             # 控制台动作 API（POST 路由）与写操作辅助
+  ui_preview.py             # 本机预览解析与可内嵌判定
   ui_context.py             # 控制台进程内共享对象（通知器句柄）
-  licensing.py              # 买断制离线许可（试用/激活/设备/更新权益）
+  licensing.py              # 离线许可（仅发行构建启用；默认开放版不校验）
   cli_commands.py           # 各命令的输出渲染（JSON / 人类可读）
   cli.py                    # argparse 定义与调度（唯一入口 main）
 ui/src/                     # 前端源码：6 CSS + 10 JS + 2 partials + index + manifest
@@ -331,7 +333,7 @@ ui/src/manifest.json       # 组装顺序
 | `PANWEB_CLOUDFLARED` | 指定 cloudflared 二进制 |
 | `PANWEB_TUNNEL_PROTOCOL` | 强制隧道传输：`auto` / `quic` / `http2`；不设则探测 UDP 443 |
 | `PANWEB_LICENSE_PUBKEY` | 覆盖内置验签公钥路径 |
-| `PANWEB_LICENSE_OFF` | 显式关闭许可门禁（源码开发/内部测试）；未设置且无公钥时默认拒绝发布 |
+| `PANWEB_LICENSE_OFF` | 显式关闭许可门禁（源码开发/内部测试）；无公钥时本来就按开发模式开放 |
 | `PANWEB_TRIAL_DAYS` | 试用天数（默认 14） |
 | `PANWEB_MACHINE_ID` | 覆盖机器指纹（仅测试） |
 | `PANWEB_SIGN_IDENTITY` | Developer ID 签名身份；不设则 ad-hoc，签名失败也不阻断构建 |
