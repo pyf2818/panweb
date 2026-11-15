@@ -160,13 +160,14 @@ class PreviewSecurityContractTests(unittest.TestCase):
         self.assertIn("stageStop", stage)
 
     def test_backend_only_returns_localhost_and_checks_headers(self):
-        acts = read(ROOT, "src", "panweb", "ui_actions.py")
+        acts = read(ROOT, "src", "panweb", "ui_get.py")
+        preview = read(ROOT, "src", "panweb", "ui_preview.py")
         self.assertIn('if path == "/api/preview":', acts)
-        self.assertIn("http://127.0.0.1:%d/", acts)
-        self.assertIn('headers.get("X-Frame-Options")', acts)
-        self.assertIn("frame-ancestors", acts)
-        self.assertIn('PREVIEW_BLOCK_REASON = "该应用禁止内嵌，请用打开"', acts)
-        self.assertIn('PREVIEW_DOWN_REASON = "本机预览加载失败，请用打开"', acts)
+        self.assertIn("http://127.0.0.1:%d/", preview)
+        self.assertIn('headers.get("X-Frame-Options")', preview)
+        self.assertIn("frame-ancestors", preview)
+        self.assertIn('PREVIEW_BLOCK_REASON = "该应用禁止内嵌，请用打开"', preview)
+        self.assertIn('PREVIEW_DOWN_REASON = "本机预览加载失败，请用打开"', preview)
         self.assertIn("frame-src http://127.0.0.1:* http://localhost:*",
                       read(ROOT, "src", "panweb", "ui_server.py"))
 
@@ -255,6 +256,25 @@ class StoppedSnapshotContractTests(unittest.TestCase):
                        "function toggleBell", "panweb-dep-groups",
                        "panweb-asset-filter", "sr-live"):
             self.assertIn(marker, built)
+
+
+class OpenBuildLicenseContractTests(unittest.TestCase):
+    """开放版（无公钥）不展示激活入口，只展示状态。"""
+
+    def test_open_build_hides_activation_controls(self):
+        js = ui("js", "license.js")
+        self.assertIn('const openBuild = st.mode === "development" && '
+                      '!st.configured;', js)
+        self.assertIn('document.getElementById("license-key-field")', js)
+        self.assertIn('document.getElementById("license-activate")', js)
+        overlays = ui("partials", "overlays.html")
+        self.assertIn('id="license-key-field"', overlays)
+        self.assertIn('id="license-title"', overlays)
+
+    def test_activation_is_hidden_only_in_open_build(self):
+        js = ui("js", "license.js")
+        self.assertIn('openBuild ? "none" : ""', js)
+        self.assertIn('openBuild ? "开放版" : "买断许可"', js)
 
 
 if __name__ == "__main__":

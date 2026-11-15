@@ -1,258 +1,39 @@
-"""控制台 API 路由：GET 查询与 POST 动作。"""
-import http.client
+"""控制台动作 API 路由（POST）与少量写操作辅助。
+
+只读路由在 ``ui_get``，预览解析在 ``ui_preview``；这里保留 ``handle_get``
+的再导出，调用方与既有测试无需改动导入路径。
+"""
 import os
 import signal
 import threading
 import time
-import urllib.parse
 
-from . import deployment, events, jobs, last_deploy, runtime, ui_context
+from . import jobs, runtime
 from .agents import (AGENT_GUIDE, core_agent_connect, core_agent_disconnect,
-                     core_agents, core_terminal_agents, skill_source_dir)
+                     skill_source_dir)
 from .browser import open_browser
 from .commands import parse_command
-from .discovery import core_discover, core_doctor
 from .diagnostics import core_report
 from .domain import (core_domain_bind, core_domain_login,
-                     core_domain_setup, core_domain_status,
-                     core_domain_teardown)
-from .entries import core_compat, core_list, core_stats, core_stop
-from .folders import core_folders
+                     core_domain_setup, core_domain_teardown)
+from .entries import core_compat, core_stop
 from .healthcheck import core_check
-from .hosting import core_host, core_host_redeploy, load_hosted
-from .installer import core_install_cf, core_install_cf_status
-from .licensing import (activate_license, deactivate_license,
-                        license_status)
+from .hosting import core_host, core_host_redeploy
+from .installer import core_install_cf
+from .licensing import activate_license, deactivate_license
 from .menubar import core_install_menubar
-from .models import entry_port, entry_share_url
-from .publish import (core_detect, core_pages, core_publish, core_run,
-                      core_set_pin, load_publish_defaults, normalize_desc)
+from .models import entry_share_url
+from .publish import (core_pages, core_publish, core_run, core_set_pin,
+                      load_publish_defaults, normalize_desc)
 from .share import new_share_token
-from .store import (json_lock, load_activity, load_domain, load_meta,
-                    load_state, log_activity, save_meta, save_state,
-                    state_issue, state_lock)
+from .store import (json_lock, load_domain, load_meta, load_state,
+                    log_activity, save_meta, save_state, state_lock)
 from .supervisor import recover_failing
-from .system import core_pack, core_system
+from .system import core_pack
 from .term import (core_terminal_close, core_terminal_input,
-                   core_terminal_open, core_terminal_resize,
-                   core_terminal_sessions, core_terminal_stream)
-from .update import core_update_apply, core_update_status
-from .visits import aggregate_visits
-
-
-def _query(handler):
-    return urllib.parse.parse_qs(urllib.parse.urlsplit(handler.path).query)
-
-
-def _first(q, key, default=""):
-    return (q.get(key) or [default])[0]
-
-
-PREVIEW_BLOCK_REASON = "该应用禁止内嵌，请用打开"
-PREVIEW_DOWN_REASON = "本机预览加载失败，请用打开"
-
-
-def _preview_url(entry):
-    """预览只允许本机代理端口或源端口；绝不返回公网地址。"""
-    if entry.get("proxy_port"):
-        return "http://127.0.0.1:%d/" % int(entry["proxy_port"])
-    port = entry_port(entry)
-    if port is not None:
-        return "http://127.0.0.1:%d/" % int(port)
-    return None
-
-
-def _preview_embed_check(url):
-    """HEAD 一次目标，按 X-Frame-Options / CSP frame-ancestors 判断能否内嵌。"""
-    parts = urllib.parse.urlsplit(url)
-    try:
-        conn = http.client.HTTPConnection(parts.hostname, parts.port, timeout=2)
-        try:
-            conn.request("HEAD", parts.path or "/")
-            resp = conn.getresponse()
-            resp.read()
-            headers = resp.headers
-        finally:
-            conn.close()
-    except (OSError, http.client.HTTPException, ValueError):
-        return False, PREVIEW_DOWN_REASON
-    xfo = (headers.get("X-Frame-Options") or "").strip().lower()
-    if xfo.startswith("deny") or xfo.startswith("sameorigin"):
-        return False, PREVIEW_BLOCK_REASON
-    csp = headers.get("Content-Security-Policy") or ""
-    for directive in csp.split(";"):
-        name, _, rest = directive.strip().partition(" ")
-        if name.strip().lower() != "frame-ancestors":
-            continue
-        sources = rest.replace("'", " ").split()
-        if not sources:
-            return False, PREVIEW_BLOCK_REASON
-        if "*" in sources:
-            return True, ""
-        allowed = any(s in ("127.0.0.1", "localhost", "127.0.0.1:*",
-                            "localhost:*", "http://127.0.0.1",
-                            "http://127.0.0.1:*", "http://localhost",
-                            "http://localhost:*") for s in sources)
-        return allowed, "" if allowed else PREVIEW_BLOCK_REASON
-    return True, ""
-
-
-def _preview_payload(entry_id):
-    """解析真实条目的本机预览地址；只读，不写状态、不记录口令。"""
-    entry = next((e for e in core_list() if e.get("id") == entry_id), None)
-    if not entry:
-        return None, {"type": "not_found",
-                      "message": "该条目没有本机预览，请用打开"}
-    if not entry.get("alive"):
-        return None, {"type": "not_found",
-                      "message": "应用已停止，右栏可用同样配置重新发布"}
-    url = _preview_url(entry)
-    if not url:
-        return None, {"type": "not_found",
-                      "message": "该条目没有本机端口，无法预览"}
-    embeddable, reason = _preview_embed_check(url)
-    return {"id": entry_id, "url": url, "embeddable": embeddable,
-            "reason": reason,
-            "source": "proxy" if entry.get("proxy_port") else "port"}, None
-
-
-def handle_get(handler, path):
-    if path == "/api/state":
-        apps = core_list()
-        for e in apps:
-            e["pv"] = aggregate_visits(e["id"])
-        return handler.send_json({"ok": True, "data": {
-            "doctor": core_doctor(),
-            "apps": apps,
-            "last_deployments": last_deploy.load_snapshots(apps),
-            "state_issue": state_issue(),
-            "hosted": load_hosted(),
-            "stats": core_stats(),
-            "activity": list(reversed(load_activity()))[:20],
-            "visits_recent": (ui_context.VISIT_NOTIFIER.snapshot()
-                              if ui_context.VISIT_NOTIFIER else []),
-            "notify_visits": load_meta().get("notify_visits", True),
-            "license": license_status(),
-        }}) or True
-    if path == "/api/discover":
-        return handler.send_json({"ok": True, "data": {
-            "candidates": core_discover()}}) or True
-    if path == "/api/publish-defaults":
-        return handler.send_json({"ok": True, "data": {
-            "defaults": load_publish_defaults(),
-            "candidates": core_discover()}}) or True
-    if path == "/api/job":
-        job = jobs.get(_first(_query(handler), "id"))
-        if not job:
-            return handler.send_json({"ok": False, "error": {
-                "type": "not_found", "message": "任务不存在或控制台已重启"}}) or True
-        return handler.send_json({"ok": True, "data": job}) or True
-    if path == "/api/detect":
-        folder = _first(_query(handler), "folder")
-        return handler.send_json({"ok": True, "data": core_detect(folder)}) or True
-    if path == "/api/visits":
-        q = _query(handler)
-        entry_id = _first(q, "id")
-        try:
-            hours = min(int(_first(q, "hours", "24") or 24), 168)
-        except ValueError:
-            hours = 24
-        if not any(e["id"] == entry_id for e in core_list()):
-            return handler.send_json({"ok": False, "error": {
-                "type": "not_found", "message": "应用不存在"}}) or True
-        return handler.send_json({"ok": True, "data": aggregate_visits(
-            entry_id, hours)}) or True
-    if path == "/api/log":
-        q = _query(handler)
-        entry_id = _first(q, "id")
-        try:
-            lines = min(int(_first(q, "lines", "80") or 80), 300)
-        except ValueError:
-            lines = 80
-        hits = [e for e in core_list() if e["id"] == entry_id]
-        if not hits:
-            return handler.send_json({"ok": False, "error": {
-                "type": "not_found", "message": "应用不存在"}}) or True
-        entry = hits[0]
-        log_file = entry.get("app_log") or os.path.join(
-            runtime.LOG_DIR, "%s.log" % entry_id)
-        if not os.path.isfile(log_file):
-            log_file = os.path.join(runtime.LOG_DIR, "%s-proxy.log" % entry_id)
-        try:
-            with open(log_file, "rb") as f:
-                data = f.read()[-16000:].decode("utf-8", "replace")
-            tail = data.splitlines()[-lines:]
-        except OSError:
-            tail = []
-        return handler.send_json({"ok": True, "data": {
-            "log": tail, "file": log_file}}) or True
-    if path == "/api/history":
-        q = _query(handler)
-        entry_id = _first(q, "id") or None
-        try:
-            limit = min(max(int(_first(q, "limit", "30") or 30), 1),
-                        events.MAX_LIMIT)
-        except ValueError:
-            limit = 30
-        rows = events.read_events(entry_id, limit)
-        data = {"events": rows}
-        if entry_id:
-            entry = next((e for e in load_state()
-                          if e.get("id") == entry_id), None)
-            snap = None if entry else last_deploy.find_snapshot(entry_id)
-            entry = entry or snap
-            if entry:
-                stats = (snap.get("pv") if snap
-                         else aggregate_visits(entry_id))
-                detail = deployment.build_detail(
-                    entry, events.read_events(entry_id, events.MAX_LIMIT),
-                    load_domain(), stats)
-                if snap and detail:
-                    detail["from_snapshot"] = True
-                    detail["stopped_at"] = snap.get("stopped_at")
-                    detail["stop_reason"] = snap.get("stop_reason")
-                    detail["expires_text"] = (snap.get("expires_text")
-                                              or detail.get("expires_text"))
-                data["detail"] = detail
-        return handler.send_json({"ok": True, "data": data}) or True
-    if path == "/api/preview":
-        data, error = _preview_payload(_first(_query(handler), "id"))
-        if error:
-            return handler.send_json({"ok": False, "error": error}) or True
-        return handler.send_json({"ok": True, "data": data}) or True
-    if path == "/api/agents":
-        return handler.send_json({"ok": True, "data": {
-            "agents": core_agents()}}) or True
-    if path == "/api/term/agents":
-        return handler.send_json({"ok": True, "data": {
-            "agents": core_terminal_agents()}}) or True
-    if path == "/api/term/sessions":
-        return handler.send_json({"ok": True, "data": {
-            "sessions": core_terminal_sessions()}}) or True
-    if path == "/api/term/output":
-        query = _query(handler)
-        core_terminal_stream(handler, _first(query, "id"),
-                             _first(query, "after") or 0)
-        return True
-    if path == "/api/folders":
-        return handler.send_json({"ok": True, "data": core_folders(
-            _first(_query(handler), "path"))}) or True
-    if path == "/api/compat":
-        return handler.send_json({"ok": True, "data": core_compat(
-            _first(_query(handler), "id"))}) or True
-    if path == "/api/system":
-        return handler.send_json({"ok": True, "data": core_system()}) or True
-    if path == "/api/domain":
-        return handler.send_json({"ok": True, "data": core_domain_status()}) or True
-    if path == "/api/install-cf/status":
-        return handler.send_json({"ok": True, "data": core_install_cf_status()}) or True
-    if path == "/api/doctor":
-        return handler.send_json({"ok": True, "data": core_doctor()}) or True
-    if path == "/api/license":
-        return handler.send_json({"ok": True, "data": license_status()}) or True
-    if path == "/api/update":
-        return handler.send_json({"ok": True, "data": core_update_status()}) or True
-    return False
+                   core_terminal_open, core_terminal_resize)
+from .ui_get import handle_get  # noqa: F401 - 调用方沿用 ui_actions.handle_get
+from .update import core_update_apply
 
 
 def _run_or_job(handler, body, kind, fn):

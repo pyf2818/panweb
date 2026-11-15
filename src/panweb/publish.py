@@ -1,8 +1,14 @@
-"""发布端口、静态文件夹、自动启动项目；以及内置代理子进程。
+"""发布入口：端口、静态文件夹、自动启动项目，以及内置代理子进程。
 
-可独立的部分拆在同目录的 ``publish_defaults`` / ``publish_text`` /
-``project`` / ``publish_support``；这里继续 re-export 原有名字，保持
-``panweb.publish`` 的导入与 mock 目标不变。
+对外只需认这一个模块，``core_*`` 全部从这里导出；同目录的辅助模块分工：
+
+- ``publish_defaults``：上次发布记忆（有效期/分享选项/最近端口文件夹）
+- ``publish_text``：标题与说明的清洗（长度、控制字符、HTML 安全）
+- ``publish_options``：显式参数 > .panweb.json > 上次记忆的优先级合成
+- ``publish_support``：端口挑选/内部端口守卫/日志嗅探端口
+- ``project``：项目类型识别（静态/Node）与启动命令
+
+这里继续 re-export 原有名字，保持 ``panweb.publish`` 的导入与 mock 目标不变。
 """
 import os
 import shutil

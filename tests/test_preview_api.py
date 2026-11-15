@@ -10,7 +10,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helpers import free_port  # noqa: E402
 
-from panweb import ui_actions  # noqa: E402
+from panweb import ui_actions, ui_preview  # noqa: E402
 
 
 class _FakeUi:
@@ -75,12 +75,12 @@ def head_server(**attrs):
 
 class PreviewApiTests(unittest.TestCase):
     def test_unknown_and_stopped_entries_have_no_preview(self):
-        with mock.patch.object(ui_actions, "core_list", return_value=[]):
+        with mock.patch.object(ui_preview, "core_list", return_value=[]):
             payload = call("id=ghost")
         self.assertFalse(payload["ok"])
         self.assertIn("没有本机预览", payload["error"]["message"])
 
-        with mock.patch.object(ui_actions, "core_list",
+        with mock.patch.object(ui_preview, "core_list",
                                return_value=[entry(alive=False)]):
             payload = call("id=demo")
         self.assertFalse(payload["ok"])
@@ -90,7 +90,7 @@ class PreviewApiTests(unittest.TestCase):
         srv, port = head_server()
         self.addCleanup(srv.shutdown)
         self.addCleanup(srv.server_close)
-        with mock.patch.object(ui_actions, "core_list",
+        with mock.patch.object(ui_preview, "core_list",
                                return_value=[entry(port=port)]):
             payload = call("id=demo")
         self.assertTrue(payload["ok"], payload)
@@ -104,7 +104,7 @@ class PreviewApiTests(unittest.TestCase):
         srv, port = head_server()
         self.addCleanup(srv.shutdown)
         self.addCleanup(srv.server_close)
-        with mock.patch.object(ui_actions, "core_list",
+        with mock.patch.object(ui_preview, "core_list",
                                return_value=[entry(port=1, proxy_port=port)]):
             payload = call("id=demo")
         self.assertEqual(payload["data"]["source"], "proxy")
@@ -115,7 +115,7 @@ class PreviewApiTests(unittest.TestCase):
         srv, port = head_server(xfo="DENY")
         self.addCleanup(srv.shutdown)
         self.addCleanup(srv.server_close)
-        with mock.patch.object(ui_actions, "core_list",
+        with mock.patch.object(ui_preview, "core_list",
                                return_value=[entry(port=port)]):
             payload = call("id=demo")
         self.assertFalse(payload["data"]["embeddable"])
@@ -125,7 +125,7 @@ class PreviewApiTests(unittest.TestCase):
         srv, port = head_server(csp="default-src 'self'; frame-ancestors 'none'")
         self.addCleanup(srv.shutdown)
         self.addCleanup(srv.server_close)
-        with mock.patch.object(ui_actions, "core_list",
+        with mock.patch.object(ui_preview, "core_list",
                                return_value=[entry(port=port)]):
             payload = call("id=demo")
         self.assertFalse(payload["data"]["embeddable"])
@@ -134,7 +134,7 @@ class PreviewApiTests(unittest.TestCase):
         srv, port = head_server(csp="frame-ancestors *")
         self.addCleanup(srv.shutdown)
         self.addCleanup(srv.server_close)
-        with mock.patch.object(ui_actions, "core_list",
+        with mock.patch.object(ui_preview, "core_list",
                                return_value=[entry(port=port)]):
             payload = call("id=demo")
         self.assertTrue(payload["data"]["embeddable"])
@@ -144,14 +144,14 @@ class PreviewApiTests(unittest.TestCase):
         srv, port = head_server(csp="frame-ancestors 'self'")
         self.addCleanup(srv.shutdown)
         self.addCleanup(srv.server_close)
-        with mock.patch.object(ui_actions, "core_list",
+        with mock.patch.object(ui_preview, "core_list",
                                return_value=[entry(port=port)]):
             payload = call("id=demo")
         self.assertFalse(payload["data"]["embeddable"])
 
     def test_connection_refused_is_readable_degrade(self):
         port = free_port()
-        with mock.patch.object(ui_actions, "core_list",
+        with mock.patch.object(ui_preview, "core_list",
                                return_value=[entry(port=port)]):
             payload = call("id=demo")
         self.assertTrue(payload["ok"], payload)
@@ -159,7 +159,7 @@ class PreviewApiTests(unittest.TestCase):
         self.assertEqual(payload["data"]["reason"], "本机预览加载失败，请用打开")
 
     def test_query_never_accepts_arbitrary_url(self):
-        with mock.patch.object(ui_actions, "core_list", return_value=[]):
+        with mock.patch.object(ui_preview, "core_list", return_value=[]):
             payload = call("id=" + urllib.parse.quote("http://evil.example"))
         self.assertFalse(payload["ok"])
 
