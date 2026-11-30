@@ -84,7 +84,7 @@ def extract(archive, dest):
                     if ".." in combined.parts or not combined.parts or combined.parts[0] != "python":
                         raise SystemExit("runtime 归档含逃逸链接：%s" % m.name)
             tar.extractall(tmp)
-        src = pathlib.Path(tmp) / "python"
+        src = pathlib.Path(tmp).resolve() / "python"
         for current, dirs, names in os.walk(tmp):
             for name in dirs + names:
                 path = pathlib.Path(current) / name
