@@ -18,7 +18,7 @@ from .commands import parse_command
 from .diagnostics import core_report
 from .domain import (core_domain_bind, core_domain_login,
                      core_domain_setup, core_domain_teardown)
-from .entries import core_compat, core_stop
+from .entries import core_compat, core_remove, core_stop
 from .healthcheck import core_check
 from .hosting import core_host, core_host_redeploy
 from .installer import core_install_cf
@@ -120,6 +120,9 @@ def handle_post(handler, path, body):
         stopped = core_stop(body.get("target") or "all")
         return handler.send_json({"ok": True, "data": {
             "stopped": stopped}}) or True
+    if path == "/api/remove":
+        result = core_remove(body.get("target") or "all")
+        return handler.send_json({"ok": True, "data": result}) or True
     if path == "/api/rename":
         return _rename(handler, body) or True
     if path == "/api/pin":

@@ -41,7 +41,7 @@ function renderCheckSection(a) {
   let html = '<div class="check-verdict ' + esc(c.verdict) + '">' +
     '<b>' + info.chip + '</b><span>' + esc(c.summary || info.text) + '</span></div>';
   (c.fixes || []).forEach(f => {
-    html += '<div class="check-fix">🔧 ' + esc(f) + '</div>';
+    html += '<div class="check-fix"><svg class="ic"><use href="#i-wrench"></use></svg>' + esc(f) + '</div>';
   });
   (c.signals || []).forEach(s => {
     if (s.severity === "info" || s.label === c.summary) return;

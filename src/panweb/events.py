@@ -144,6 +144,36 @@ def _reverse_lines(path, block=READ_BLOCK):
             yield buf
 
 
+def clear_events(entry_id):
+    """删除某个条目的全部事件记录（按天文件重写，保留其他条目）。"""
+    if not entry_id:
+        return 0
+    removed = 0
+    for path in _day_files():
+        try:
+            with open(path, "rb") as fh:
+                rows = fh.readlines()
+            kept = []
+            changed = 0
+            for raw in rows:
+                try:
+                    row = json.loads(raw.decode("utf-8"))
+                except (ValueError, UnicodeDecodeError):
+                    kept.append(raw)
+                    continue
+                if isinstance(row, dict) and row.get("entry_id") == entry_id:
+                    removed += 1
+                    changed += 1
+                else:
+                    kept.append(raw)
+            if changed:
+                with open(path, "wb") as fh:
+                    fh.writelines(kept)
+        except OSError:
+            continue
+    return removed
+
+
 def read_events(entry_id=None, limit=30):
     """返回最新在前的最近事件；limit 夹在 1..200。"""
     try:

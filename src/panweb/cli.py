@@ -10,8 +10,8 @@ import sys
 from . import runtime, upstream
 from .cli_commands import (cmd_check, cmd_compat, cmd_discover, cmd_doctor,
                            cmd_host, cmd_list, cmd_license, cmd_pages,
-                           cmd_publish, cmd_report, cmd_run, cmd_status,
-                           cmd_stop, cmd_pack, cmd_update)
+                           cmd_publish, cmd_remove, cmd_report, cmd_run,
+                           cmd_status, cmd_stop, cmd_pack, cmd_update)
 from .history_cli import cmd_history
 from .cliio import emit_fail
 from .console import cmd_console
@@ -156,6 +156,12 @@ def build_parser():
     p.add_argument("target", help="id / 名称 / 网址，或 all")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_stop)
+
+    for alias in ("remove", "rm", "delete"):
+        p = sub.add_parser(alias, help="彻底删除发布记录（含停止快照）")
+        p.add_argument("target", help="id / 名称 / 网址，或 all")
+        p.add_argument("--json", action="store_true")
+        p.set_defaults(func=cmd_remove)
 
     p = sub.add_parser("status", help="当前状态")
     p.add_argument("--json", action="store_true")

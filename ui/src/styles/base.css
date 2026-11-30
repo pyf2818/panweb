@@ -61,4 +61,8 @@
   :where(button, a, input, select, textarea, [tabindex]):focus-visible {
     outline: 2px solid var(--accent); outline-offset: 3px;
   }
+  /* 统一线性图标：随文字色，按钮内与文字基线对齐 */
+  .ic { width: 1.05em; height: 1.05em; display: inline-block;
+        vertical-align: -.18em; margin-right: .35em; flex: none; }
+  .ic-only { margin-right: 0; }
 

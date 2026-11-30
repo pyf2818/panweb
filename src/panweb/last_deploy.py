@@ -85,6 +85,21 @@ def load_snapshots(active_entries=None):
     return [s for s in items if target_key(s) not in active]
 
 
+def forget_last(target_id=None, target_key_value=None):
+    """删除「上次发布」快照；不传条件时清空全部。返回删除条数。"""
+    with json_lock(runtime.META_FILE):
+        meta = load_meta()
+        items = [s for s in meta.get(SNAPSHOT_KEY, []) if isinstance(s, dict)]
+        kept = [s for s in items if not (
+            (target_id and s.get("id") == target_id) or
+            (target_key_value and target_key(s) == target_key_value))]
+        removed = len(items) - len(kept)
+        if removed:
+            meta[SNAPSHOT_KEY] = kept
+            save_meta(meta)
+    return removed
+
+
 def find_snapshot(entry_id):
     for snap in load_snapshots():
         if snap.get("id") == entry_id:

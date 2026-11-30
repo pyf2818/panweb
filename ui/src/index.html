@@ -225,6 +225,7 @@
       <div class="dep-act-row" id="dep-local-actions">
         <button class="btn btn-sm btn-primary" id="dep-republish-btn" onclick="vizRepublish()" hidden>用同样配置重新发布</button>
         <button class="btn btn-sm btn-danger" id="dep-stop-btn" onclick="vizStop()">停止</button>
+        <button class="btn btn-sm btn-danger" id="dep-remove-btn" onclick="askRemove(selectedAssetId, (findAsset(selectedAssetId) || {}).name || '这个应用')">删除</button>
         <button class="btn btn-sm" id="dep-retry-btn" onclick="vizRetry()" title="检查并重建失联通道">重试通道</button>
         <button class="btn btn-sm" id="dep-check-btn" onclick="vizCheck()">重新自检</button>
       </div>

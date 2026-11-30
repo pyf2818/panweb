@@ -2604,6 +2604,10 @@ var qrcode = function() {
   :where(button, a, input, select, textarea, [tabindex]):focus-visible {
     outline: 2px solid var(--accent); outline-offset: 3px;
   }
+  /* 统一线性图标：随文字色，按钮内与文字基线对齐 */
+  .ic { width: 1.05em; height: 1.05em; display: inline-block;
+        vertical-align: -.18em; margin-right: .35em; flex: none; }
+  .ic-only { margin-right: 0; }
 
   /* ================= 拖拽手柄（三栏伸缩） ================= */
   :root { --side-w: 212px; --rail-w: 322px; }
@@ -4433,6 +4437,24 @@ body[data-page="system"] .main { padding-bottom: 48px; }
 
 <div class="drag-h rail-drag" id="drag-rail" title="拖拽调宽 · 双击复位"></div>
 
+<!-- ======= 统一线性图标集（currentColor，随主题） ======= -->
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false">
+  <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.2 8.3 4.85 4.85 0 0 0 7 18Z"/><path d="M12 12v5m-2-2 2 2 2-2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+  <symbol id="i-heartbeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6h5"/></symbol>
+  <symbol id="i-dna" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3c0 5 10 5 10 10S7 18 7 21M17 3c0 5-10 5-10 10s10 5 10 8"/><path d="M8.5 7h7m-7 5h7m-7 5h7"/></symbol>
+  <symbol id="i-menubar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 3h6v4H9zM9 12h6m-6 4h4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 2 2-2 2 2 2-3 3-2-2-2 2"/></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10M7 3c0 5 10 6 10 9S7 16 7 21m10-18c0 5-10 6-10 9s10 4 10 9"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0V8Zm6 9v4"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6a4.5 4.5 0 0 0-5.7 5.7L3 17.5 6.5 21l5.8-5.8A4.5 4.5 0 0 0 18 9.5l-3 3-3-3 3-3Z"/></symbol>
+</svg>
+
 <!-- ======= 主区 ======= -->
 <main class="main" id="top">
 
@@ -4565,7 +4587,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
             <div id="pane-cloud" role="tabpanel" aria-labelledby="tab-cloud" style="display:none">
               <div class="public-note" style="background:var(--accent-soft);color:var(--accent-deep)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 17.6A5 5 0 0018 8h-1.3A8 8 0 104 15.2"/></svg>
-                <span>🌐 上传到 GitHub Pages（免费、网址固定）—— <b>电脑关机也能访问</b>。仓库公开，勿传敏感内容；需要 GitHub 登录（一次）。</span>
+                <span><svg class="ic"><use href="#i-cloud"></use></svg>上传到 GitHub Pages（免费、网址固定）—— <b>电脑关机也能访问</b>。仓库公开，勿传敏感内容；需要 GitHub 登录（一次）。</span>
               </div>
               <div class="field"><label for="in-files">选择文件（HTML / Markdown / Excel，自动转换，可多选）</label>
                 <input type="file" id="in-files" multiple style="font-size:12.5px">
@@ -4668,7 +4690,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     <div class="card section-card">
       <div class="sc-title">给其他 Agent 安装</div>
       <div class="sc-sub">不在列表里的软件：点「复制安装说明」，粘贴给它就行。说明里带着本机技能目录，能读本机文件的 Agent 会照着装好。</div>
-      <button class="btn" onclick="copyGuide()">📋 复制安装说明</button>
+      <button class="btn" onclick="copyGuide()"><svg class="ic"><use href="#i-clipboard"></use></svg>复制安装说明</button>
     </div>
     <div class="card section-card">
       <div class="sc-title">连接后可以这样对它说</div>
@@ -4725,59 +4747,52 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     </div>
 
     <div class="card section-card">
-      <div class="sc-title">固定域名 <span class="row-hint">网址永久不变 · 不受快速隧道限流影响</span></div>
-      <div class="sc-sub">需要一个已接入 Cloudflare 的域名。授权 → 填域名 → 启用，然后把任意应用「绑定」上去（同一时间一个应用）。</div>
+      <div class="sc-title">固定域名 <span class="row-hint">网址永久不变</span></div>
       <div id="dm-body"><div class="feed-empty">读取中…</div></div>
     </div>
 
     <div class="card section-card">
       <div class="sc-title">买断许可 <span class="row-hint" id="lic-mode">读取中…</span></div>
-      <div class="sc-sub" id="lic-detail">一次买断，永久使用；含 1 年更新。离线签名，不联网校验。</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn btn-primary" onclick="openLicense()">激活 / 管理许可</button>
       </div>
-      <div class="d-hint">许可与设备绑定；换机请先在旧机解除绑定，或用同一密钥在本机重新激活。</div>
     </div>
 
     <div class="card section-card">
       <div class="sc-title">版本与更新 <span class="row-hint">买断含 1 年更新</span></div>
-      <div class="sc-sub" id="up-line">升级包只取到本机并给出校验和，替换正在运行的 App 由你拖拽确认。</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn" id="up-check-btn" onclick="checkUpdate()">🔍 检查更新</button>
-        <button class="btn btn-primary" id="up-get-btn" style="display:none" onclick="applyUpdate()">⬇️ 取回升级包</button>
+        <button class="btn" id="up-check-btn" onclick="checkUpdate()"><svg class="ic"><use href="#i-search"></use></svg>检查更新</button>
+        <button class="btn btn-primary" id="up-get-btn" style="display:none" onclick="applyUpdate()"><svg class="ic"><use href="#i-download"></use></svg>取回升级包</button>
       </div>
       <div class="d-hint" id="up-notes" style="display:none;white-space:pre-wrap"></div>
     </div>
 
     <div class="card section-card">
       <div class="sc-title">管理操作</div>
-      <div class="sc-sub">数据都保存在本机，随时可查可备份。</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn" onclick="openDataDir()">📂 打开数据目录</button>
-        <button class="btn" onclick="recoverAll()">🩺 修复失联通道</button>
-        <button class="btn" id="notify-visits-btn" onclick="toggleVisitNotify()">访客提醒：读取中…</button>
-        <button class="btn" onclick="exportReport()">🧬 导出诊断包</button>
+        <button class="btn" onclick="openDataDir()"><svg class="ic"><use href="#i-folder"></use></svg>打开数据目录</button>
+        <button class="btn" onclick="recoverAll()"><svg class="ic"><use href="#i-heartbeat"></use></svg>修复失联通道</button>
+        <button class="btn" id="notify-visits-btn" onclick="toggleVisitNotify()">访客提醒</button>
+        <button class="btn" onclick="exportReport()"><svg class="ic"><use href="#i-dna"></use></svg>导出诊断包</button>
         <button class="btn btn-danger" onclick="shutdownConsole()">⏻ 停止控制台</button>
-        <button class="btn" onclick="installMenubar()">🖥 安装菜单栏常驻</button>
+        <button class="btn" onclick="installMenubar()"><svg class="ic"><use href="#i-menubar"></use></svg>安装菜单栏</button>
       </div>
-      <div class="d-hint" id="report-line">诊断包只含版本、环境、发布状态、最近动态与日志尾部；凭据目录、访问口令、访客记录与许可密钥本体都不打包，发不发由你决定。</div>
-      <div class="d-hint">访客打开分享页或应用时，控制台会发 macOS 系统通知（需在系统设置中允许）；控制台关闭后不再提醒。</div>
+      <div class="d-hint">诊断包不含口令、访客记录与许可密钥，出包前还会自审一遍。</div>
     </div>
 
     <div class="card section-card">
-      <div class="sc-title">外观与动效</div>
-      <div class="sc-sub" style="margin-bottom:0">顶栏「主题」按钮三态切换：跟随系统（默认，系统深浅色变化时自动跟随）/ 浅色「日光科幻」/ 深色「深空」。选择只写入浏览器本地（<code>panweb-theme</code>），不涉及任何口令或业务数据；节点呼吸与连线流动会在系统「减少动效」或低性能设备上自动关闭，页面退到后台时暂停轮询与动画。</div>
+      <div class="sc-title">外观</div>
+      <div class="sc-sub" style="margin-bottom:0">顶栏「主题」切换：跟随系统 / 日光 / 深空，只写在本机浏览器。</div>
     </div>
 
     <div class="card section-card">
-      <div class="sc-title">关机后还能访问吗？</div>
-      <div class="sc-sub" style="margin-bottom:10px">取决于应用类型：<b>动态应用</b>（Node 服务等）跑在这台电脑上，关机即下线 —— 想常驻需要放到云服务器或免费容器；<b>静态网页</b>可以打包上传到免费云托管（Cloudflare Pages / Netlify / Vercel），地址固定、关机也能访问。</div>
+      <div class="sc-title">静态内容要长期在线？</div>
       <div class="d-field" style="max-width:560px">
         <label class="sr-only" for="in-pack">要导出的静态文件夹路径</label>
         <input type="text" id="in-pack" placeholder="要导出的静态文件夹路径，例如 /Users/you/项目/dist">
         <button class="btn btn-primary btn-sm" onclick="doPack()">导出离线包</button>
       </div>
-      <div class="d-hint">导出的 zip 上传到任意静态托管即可；也可以直接把 zip 发给对方解压打开。</div>
+      <div class="d-hint">导出的 zip 上传到免费静态托管，关机也能访问。</div>
     </div>
   </section>
 </main>
@@ -4914,6 +4929,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
       <div class="dep-act-row" id="dep-local-actions">
         <button class="btn btn-sm btn-primary" id="dep-republish-btn" onclick="vizRepublish()" hidden>用同样配置重新发布</button>
         <button class="btn btn-sm btn-danger" id="dep-stop-btn" onclick="vizStop()">停止</button>
+        <button class="btn btn-sm btn-danger" id="dep-remove-btn" onclick="askRemove(selectedAssetId, (findAsset(selectedAssetId) || {}).name || '这个应用')">删除</button>
         <button class="btn btn-sm" id="dep-retry-btn" onclick="vizRetry()" title="检查并重建失联通道">重试通道</button>
         <button class="btn btn-sm" id="dep-check-btn" onclick="vizCheck()">重新自检</button>
       </div>
@@ -4986,6 +5002,18 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     <div class="modal-foot">
       <button class="btn" onclick="closeLayer('stop-overlay')">取消</button>
       <button class="btn btn-danger" id="stop-btn">确认停止</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======= 删除确认 ======= -->
+<div class="overlay" id="remove-overlay">
+  <div class="modal" style="width:420px">
+    <div class="modal-title">彻底删除？</div>
+    <div class="modal-sub" id="remove-sub">这会停止发布、清除网址、访问记录与上次发布快照，不可恢复；应用文件本身不会被删除。</div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeLayer('remove-overlay')">取消</button>
+      <button class="btn btn-danger" id="remove-btn">确认删除</button>
     </div>
   </div>
 </div>
@@ -5317,7 +5345,7 @@ function hostedCard(h) {
       '<div class="app-ic" style="background:var(--gold-soft);color:var(--gold)">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 17.6A5 5 0 0018 8h-1.3A8 8 0 104 15.2"/></svg></div>' +
       '<div class="app-name">' + esc(h.name) + '</div>' +
-      '<span class="kind-badge" style="color:var(--gold);border-color:var(--gold)">🌐 云端托管</span>' +
+      '<span class="kind-badge" style="color:var(--gold);border-color:var(--gold)"><svg class="ic"><use href="#i-cloud"></use></svg>云端托管</span>' +
     '</div>' +
     '<div class="url-row"><a class="u" href="' + esc(h.url) + '" onclick="openUrl(' + jsq(h.url) + ');return false" title="点击打开">' + esc(h.url) + '</a>' +
       '<button type="button" class="cp" onclick="copyText(' + jsq(h.url) + ')" title="复制网址" aria-label="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
@@ -5361,7 +5389,7 @@ function appCard(a) {
     (a.risky ? '<div class="risky-badge">⚠ ' + esc(a.risky) + '</div>' : '') +
     '<div class="url-row"><a class="u" href="' + esc(a.url) + '" onclick="openUrl(' + jsq(a.url) + ',' + jsq(a.id) + ');return false" title="点击打开">' + esc(a.url) + '</a>' +
       '<button type="button" class="cp" onclick="copyText(' + jsq(a.url) + ')" title="复制网址" aria-label="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
-    '<div class="app-meta">' + pvText + ' · ' + (a.pinned ? "🔐 口令保护 · " : "") + (a.auth_kind ? "🔑 代填上游凭据 · " : "") + (a.expires_at ? '<span class="badge-exp' + (a.expires_at - Date.now()/1000 < 3600 ? " soon" : "") + '">⏳ 剩余 ' + fmtRemain(a.expires_at) + '</span> · ' : "") + esc(a.started) + ' ' + launched + aliveTxt + '</div>' +
+    '<div class="app-meta">' + pvText + ' · ' + (a.pinned ? "<svg class="ic"><use href="#i-lock"></use></svg>口令保护 · " : "") + (a.auth_kind ? "<svg class="ic"><use href="#i-key"></use></svg>代填上游凭据 · " : "") + (a.expires_at ? '<span class="badge-exp' + (a.expires_at - Date.now()/1000 < 3600 ? " soon" : "") + '"><svg class="ic"><use href="#i-hourglass"></use></svg>剩余 ' + fmtRemain(a.expires_at) + '</span> · ' : "") + esc(a.started) + ' ' + launched + aliveTxt + '</div>' +
     '<div class="qr-panel" id="qr-' + esc(a.id) + '"><div class="q" id="qrs-' + esc(a.id) + '"></div><div class="t">扫码直达应用；给客户看请用「分享链接」</div></div>' +
     '<div class="app-actions">' +
       '<button class="btn btn-sm" onclick="openDrawer(' + jsq(a.id) + ')">详情</button>' +
@@ -5370,6 +5398,7 @@ function appCard(a) {
       '<button class="btn btn-sm" onclick="openUrl(' + jsq(a.url) + ',' + jsq(a.id) + ')">打开</button>' +
       '<span style="flex:1"></span>' +
       '<button class="btn btn-sm btn-danger" onclick="askStop(' + jsq(a.id) + ',' + jsq(a.name) + ')">停止</button>' +
+      '<button class="btn btn-sm btn-danger" onclick="askRemove(' + jsq(a.id) + ',' + jsq(a.name) + ')">删除</button>' +
     '</div></div>';
 }
 function toggleQr(id) {
@@ -7857,7 +7886,7 @@ function loadDetail() {
   document.getElementById("dw-kind").textContent = a.kind === "pages" ? "只读网页" : "端口 " + a.port;
   document.getElementById("dw-url").textContent = a.url;
   const src = a.kind === "pages" ? a.folder : "127.0.0.1:" + a.port;
-  const pinTxt = a.pinned ? " · 🔐 已设口令" : "";
+  const pinTxt = a.pinned ? " · <svg class="ic"><use href="#i-lock"></use></svg>已设口令" : "";
   document.getElementById("dw-meta").textContent =
     "来源 " + src + " · 发布于 " + a.started + pinTxt + (a.launched ? " · 由 panweb 启动" : "");
   renderCheckSection(a);
@@ -8044,12 +8073,12 @@ async function loadDomain() {
     return;
   }
   if (!d.data.configured) {
-    body.innerHTML = '<div class="dm-step">✅ 已授权 <label class="sr-only" for="dm-domain">固定域名</label><input class="dm-input" id="dm-domain" placeholder="例如 demo.你的域名.com">' +
+    body.innerHTML = '<div class="dm-step"><svg class="ic"><use href="#i-lock"></use></svg>已授权 <label class="sr-only" for="dm-domain">固定域名</label><input class="dm-input" id="dm-domain" placeholder="例如 demo.你的域名.com">' +
       '<button class="btn btn-sm btn-primary" id="dm-go" onclick="domainSetup()">启用固定域名</button></div>' +
       '<div class="d-hint">将自动创建命名隧道并写入 DNS 路由（约 10-30 秒）。启用后在应用详情里「绑定」。</div>';
     return;
   }
-  body.innerHTML = '<div class="dm-step">🟢 <span style="font-family:var(--mono)">' + esc(d.data.domain) + '</span>' +
+  body.innerHTML = '<div class="dm-step"><svg class="ic"><use href="#i-cloud"></use></svg><span style="font-family:var(--mono)">' + esc(d.data.domain) + '</span>' +
     (d.data.running ? "" : ' <span class="ag-state st-no">进程已停止</span>') +
     '<span style="flex:1"></span>' +
     '<button class="btn btn-sm btn-danger" onclick="domainTeardown()">停用</button></div>' +
@@ -8096,7 +8125,7 @@ async function installCF() {
     const s = await api("/api/install-cf/status");
     if (s.ok && s.data.ready) {
       clearInterval(timer);
-      toast("cloudflared 安装完成 🎉");
+      toast("cloudflared 安装完成");
       await refresh();
     }
   }, 3000);
@@ -8157,6 +8186,31 @@ async function doStop() {
 document.getElementById("stop-btn").addEventListener("click", doStop);
 document.querySelectorAll(".overlay").forEach(ov =>
   ov.addEventListener("click", e => { if (e.target === ov) closeLayer(ov.id); }));
+
+// ---------- 彻底删除 ----------
+let removeTarget = null;
+function askRemove(id, name) {
+  removeTarget = id;
+  document.getElementById("remove-sub").textContent =
+    "删除「" + name + "」会停止发布、清除网址、访问记录与上次发布快照，不可恢复。应用文件本身不会被删除。";
+  openLayer("remove-overlay", "#remove-overlay .modal-foot .btn", document.activeElement);
+}
+async function doRemove() {
+  if (!removeTarget) return;
+  const d = await api("/api/remove", {target: removeTarget});
+  closeLayer("remove-overlay");
+  if (!d.ok) {
+    const err = d.error || {};
+    toast(err.message || "删除失败", false);
+    return;
+  }
+  toast("已彻底删除");
+  if (removeTarget === selectedAssetId) selectedAssetId = null;
+  removeTarget = null;
+  await refresh();
+  if (typeof loadDetail === "function") loadDetail();
+}
+document.getElementById("remove-btn").addEventListener("click", doRemove);
 
 // ---------- 买断许可 ----------
 function licenseModeText(st) {
@@ -8255,7 +8309,7 @@ async function activateLicenseKey() {
   renderLicense();
   closeLicense();
   await refresh();
-  toast("许可已激活 🎉");
+  toast("许可已激活");
 }
 
 async function deactivateLicenseKey() {
@@ -8370,7 +8424,7 @@ async function loadSystem() {
     esc(SYSTEM.cloudflared_version || "cloudflared 未安装") + " · " +
     "控制台运行 " + SYSTEM.uptime_min + " 分钟" +
     (SYSTEM.console_pid ? "（后台守护 pid " + SYSTEM.console_pid + "）" : "（前台）") +
-    " · 预热通道 " + (SYSTEM.pool_ready ? "就绪 ⚡" : "—") +
+    " · 预热通道 " + (SYSTEM.pool_ready ? "就绪 <svg class="ic"><use href="#i-bolt"></use></svg>" : "—") +
     " · 数据目录 <span style='font-family:var(--mono)'>" + esc(SYSTEM.data_dir) + "</span>";
 }
 async function openDataDir() {
@@ -8516,7 +8570,7 @@ async function loadAgents() {
     const btn = a.connected
       ? '<button class="ag-btn rm" onclick="agentAction(&quot;disconnect&quot;,' + jsq(a.id) + ')">移除</button>'
       : '<button class="ag-btn go" onclick="agentAction(&quot;connect&quot;,' + jsq(a.id) + ')" ' +
-        (a.detected ? "" : "disabled") + '>🔌 连接</button>';
+        (a.detected ? "" : "disabled") + '><svg class="ic"><use href="#i-plug"></use></svg>连接</button>';
     return '<div class="card agent-card">' +
       '<div class="agent-top">' +
         '<div class="agent-ic" style="background:' + esc(a.color) + '">' + esc(a.letter) + '</div>' +
@@ -8676,7 +8730,7 @@ function renderCheckSection(a) {
   let html = '<div class="check-verdict ' + esc(c.verdict) + '">' +
     '<b>' + info.chip + '</b><span>' + esc(c.summary || info.text) + '</span></div>';
   (c.fixes || []).forEach(f => {
-    html += '<div class="check-fix">🔧 ' + esc(f) + '</div>';
+    html += '<div class="check-fix"><svg class="ic"><use href="#i-wrench"></use></svg>' + esc(f) + '</div>';
   });
   (c.signals || []).forEach(s => {
     if (s.severity === "info" || s.label === c.summary) return;

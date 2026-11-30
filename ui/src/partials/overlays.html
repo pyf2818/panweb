@@ -58,6 +58,18 @@
   </div>
 </div>
 
+<!-- ======= 删除确认 ======= -->
+<div class="overlay" id="remove-overlay">
+  <div class="modal" style="width:420px">
+    <div class="modal-title">彻底删除？</div>
+    <div class="modal-sub" id="remove-sub">这会停止发布、清除网址、访问记录与上次发布快照，不可恢复；应用文件本身不会被删除。</div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeLayer('remove-overlay')">取消</button>
+      <button class="btn btn-danger" id="remove-btn">确认删除</button>
+    </div>
+  </div>
+</div>
+
 <!-- ======= 应用详情抽屉 ======= -->
 <div class="drawer-mask" id="drawer-mask" onclick="closeDrawer()"></div>
 <div class="drawer" id="drawer">

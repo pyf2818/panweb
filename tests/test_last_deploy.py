@@ -3,7 +3,7 @@ import unittest
 
 from helpers import temp_home
 from panweb import last_deploy, store, ui_actions, visits
-from panweb.entries import core_stop
+from panweb.entries import core_remove, core_stop
 from panweb.lifecycle import sweep_expired
 from panweb.publish_defaults import remember_publish
 from panweb.publish_options import resolve_options
@@ -132,6 +132,39 @@ class SnapshotStoreTests(unittest.TestCase):
         self.assertTrue(detail["expires_text"].startswith("剩余"))
         self.assertIsInstance(detail["pin_required"], bool)
         self.assertNotIn("pin", detail)
+
+
+class RemoveTests(unittest.TestCase):
+    def setUp(self):
+        self.ctx = temp_home("panweb-remove-")
+        self.home = self.ctx.__enter__()
+        self.addCleanup(self.ctx.__exit__, None, None, None)
+        store.ensure_private_dirs()
+
+    def test_remove_clears_snapshot(self):
+        entry = {"id": "rm1", "name": "demo", "kind": "port", "port": 3100,
+                 "url": "https://x.example", "started": "2026-01-01"}
+        store.save_state([entry])
+        core_stop("rm1", source="ui")
+        self.assertTrue(last_deploy.find_snapshot("rm1"))
+        result = core_remove("rm1")
+        self.assertEqual(result["removed"], 1)
+        self.assertIsNone(last_deploy.find_snapshot("rm1"))
+
+    def test_remove_not_found(self):
+        from panweb.errors import PanwebError
+        with self.assertRaises(PanwebError):
+            core_remove("不存在")
+
+    def test_remove_all_clears_all_snapshots(self):
+        for i in range(2):
+            eid = "rmall%d" % i
+            store.save_state([{"id": eid, "name": eid, "kind": "port",
+                               "port": 3200 + i, "url": "https://x.example"}])
+            core_stop(eid, source="ui")
+        self.assertEqual(len(last_deploy.load_snapshots()), 2)
+        core_remove("all")
+        self.assertEqual(last_deploy.load_snapshots(), [])
 
 
 if __name__ == "__main__":

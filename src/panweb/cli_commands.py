@@ -17,7 +17,7 @@ from .cli_render import (entry_for_json as _entry_for_json,
 from .console import daemon_pid
 from .diagnostics import core_report
 from .discovery import core_discover, core_doctor
-from .entries import core_compat, core_list, core_stop
+from .entries import core_compat, core_list, core_remove, core_stop
 from .errors import PanwebError
 from .healthcheck import core_check
 from .hosting import core_host
@@ -242,6 +242,15 @@ def cmd_stop(args):
         return
     for s in stopped:
         print("✅ 已停止发布：%s（%s）" % (s["name"], s["url"]))
+
+
+def cmd_remove(args):
+    result = core_remove(args.target)
+    if args.json:
+        print(json.dumps({"ok": True, "data": result}, ensure_ascii=False))
+        return
+    print("✅ 已彻底删除：%s（%d 条记录，停止 %d 个发布）" %
+          (args.target, result["removed"], result["stopped"]))
 
 
 def cmd_status(args):

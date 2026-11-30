@@ -175,6 +175,39 @@ def core_stop(target, source="ui"):
     return stopped
 
 
+def core_remove(target):
+    """彻底删除：停止仍在运行的发布，清掉快照、事件与密钥文件。"""
+    with state_lock():
+        entries = load_state()
+        if target == "all":
+            hits = list(entries)
+        else:
+            hits = [e for e in entries
+                    if target in (e.get("id"), e.get("name"), e.get("url"))]
+        snapshots = last_deploy.load_snapshots(entries)
+        if target == "all":
+            snap_hits = list(snapshots)
+        else:
+            snap_hits = [s for s in snapshots
+                         if target in (s.get("id"), s.get("name"), s.get("url"))]
+        if not hits and not snap_hits:
+            raise PanwebError(2, "not_found", "没有找到匹配「%s」的发布或记录" % target,
+                              "用 panweb list 查看已发布的应用")
+        hit_ids = {e.get("id") for e in hits} | {s.get("id") for s in snap_hits}
+        for e in hits:
+            stop_entry(e)
+        for e in hits + snap_hits:
+            eid = e.get("id")
+            remove_entry_files(eid)
+            last_deploy.forget_last(target_id=eid)
+            events.clear_events(eid)
+        remaining = [e for e in entries if e.get("id") not in hit_ids]
+        save_state(remaining)
+        log_activity("remove", "删除了「%s」的记录" % target)
+    write_menubar_state()
+    return {"removed": len(hit_ids), "stopped": len(hits)}
+
+
 def core_compat(target, host_mode=None, auth_kind=None, token="", user="",
                 password="", header_name="", header_value="", clear_auth=False):
     """设置一个发布的上游兼容项：Host 怎么传、要不要替访客带上应用自己的凭据。

@@ -106,7 +106,7 @@ function loadDetail() {
   document.getElementById("dw-kind").textContent = a.kind === "pages" ? "只读网页" : "端口 " + a.port;
   document.getElementById("dw-url").textContent = a.url;
   const src = a.kind === "pages" ? a.folder : "127.0.0.1:" + a.port;
-  const pinTxt = a.pinned ? " · 🔐 已设口令" : "";
+  const pinTxt = a.pinned ? " · <svg class="ic"><use href="#i-lock"></use></svg>已设口令" : "";
   document.getElementById("dw-meta").textContent =
     "来源 " + src + " · 发布于 " + a.started + pinTxt + (a.launched ? " · 由 panweb 启动" : "");
   renderCheckSection(a);

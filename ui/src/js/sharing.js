@@ -106,12 +106,12 @@ async function loadDomain() {
     return;
   }
   if (!d.data.configured) {
-    body.innerHTML = '<div class="dm-step">✅ 已授权 <label class="sr-only" for="dm-domain">固定域名</label><input class="dm-input" id="dm-domain" placeholder="例如 demo.你的域名.com">' +
+    body.innerHTML = '<div class="dm-step"><svg class="ic"><use href="#i-lock"></use></svg>已授权 <label class="sr-only" for="dm-domain">固定域名</label><input class="dm-input" id="dm-domain" placeholder="例如 demo.你的域名.com">' +
       '<button class="btn btn-sm btn-primary" id="dm-go" onclick="domainSetup()">启用固定域名</button></div>' +
       '<div class="d-hint">将自动创建命名隧道并写入 DNS 路由（约 10-30 秒）。启用后在应用详情里「绑定」。</div>';
     return;
   }
-  body.innerHTML = '<div class="dm-step">🟢 <span style="font-family:var(--mono)">' + esc(d.data.domain) + '</span>' +
+  body.innerHTML = '<div class="dm-step"><svg class="ic"><use href="#i-cloud"></use></svg><span style="font-family:var(--mono)">' + esc(d.data.domain) + '</span>' +
     (d.data.running ? "" : ' <span class="ag-state st-no">进程已停止</span>') +
     '<span style="flex:1"></span>' +
     '<button class="btn btn-sm btn-danger" onclick="domainTeardown()">停用</button></div>' +
@@ -158,7 +158,7 @@ async function installCF() {
     const s = await api("/api/install-cf/status");
     if (s.ok && s.data.ready) {
       clearInterval(timer);
-      toast("cloudflared 安装完成 🎉");
+      toast("cloudflared 安装完成");
       await refresh();
     }
   }, 3000);
@@ -219,4 +219,29 @@ async function doStop() {
 document.getElementById("stop-btn").addEventListener("click", doStop);
 document.querySelectorAll(".overlay").forEach(ov =>
   ov.addEventListener("click", e => { if (e.target === ov) closeLayer(ov.id); }));
+
+// ---------- 彻底删除 ----------
+let removeTarget = null;
+function askRemove(id, name) {
+  removeTarget = id;
+  document.getElementById("remove-sub").textContent =
+    "删除「" + name + "」会停止发布、清除网址、访问记录与上次发布快照，不可恢复。应用文件本身不会被删除。";
+  openLayer("remove-overlay", "#remove-overlay .modal-foot .btn", document.activeElement);
+}
+async function doRemove() {
+  if (!removeTarget) return;
+  const d = await api("/api/remove", {target: removeTarget});
+  closeLayer("remove-overlay");
+  if (!d.ok) {
+    const err = d.error || {};
+    toast(err.message || "删除失败", false);
+    return;
+  }
+  toast("已彻底删除");
+  if (removeTarget === selectedAssetId) selectedAssetId = null;
+  removeTarget = null;
+  await refresh();
+  if (typeof loadDetail === "function") loadDetail();
+}
+document.getElementById("remove-btn").addEventListener("click", doRemove);
 

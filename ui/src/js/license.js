@@ -95,7 +95,7 @@ async function activateLicenseKey() {
   renderLicense();
   closeLicense();
   await refresh();
-  toast("许可已激活 🎉");
+  toast("许可已激活");
 }
 
 async function deactivateLicenseKey() {

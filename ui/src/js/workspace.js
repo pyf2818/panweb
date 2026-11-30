@@ -101,7 +101,7 @@ async function loadSystem() {
     esc(SYSTEM.cloudflared_version || "cloudflared 未安装") + " · " +
     "控制台运行 " + SYSTEM.uptime_min + " 分钟" +
     (SYSTEM.console_pid ? "（后台守护 pid " + SYSTEM.console_pid + "）" : "（前台）") +
-    " · 预热通道 " + (SYSTEM.pool_ready ? "就绪 ⚡" : "—") +
+    " · 预热通道 " + (SYSTEM.pool_ready ? "就绪 <svg class="ic"><use href="#i-bolt"></use></svg>" : "—") +
     " · 数据目录 <span style='font-family:var(--mono)'>" + esc(SYSTEM.data_dir) + "</span>";
 }
 async function openDataDir() {
@@ -247,7 +247,7 @@ async function loadAgents() {
     const btn = a.connected
       ? '<button class="ag-btn rm" onclick="agentAction(&quot;disconnect&quot;,' + jsq(a.id) + ')">移除</button>'
       : '<button class="ag-btn go" onclick="agentAction(&quot;connect&quot;,' + jsq(a.id) + ')" ' +
-        (a.detected ? "" : "disabled") + '>🔌 连接</button>';
+        (a.detected ? "" : "disabled") + '><svg class="ic"><use href="#i-plug"></use></svg>连接</button>';
     return '<div class="card agent-card">' +
       '<div class="agent-top">' +
         '<div class="agent-ic" style="background:' + esc(a.color) + '">' + esc(a.letter) + '</div>' +

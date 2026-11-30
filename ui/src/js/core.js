@@ -110,7 +110,7 @@ function hostedCard(h) {
       '<div class="app-ic" style="background:var(--gold-soft);color:var(--gold)">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 17.6A5 5 0 0018 8h-1.3A8 8 0 104 15.2"/></svg></div>' +
       '<div class="app-name">' + esc(h.name) + '</div>' +
-      '<span class="kind-badge" style="color:var(--gold);border-color:var(--gold)">🌐 云端托管</span>' +
+      '<span class="kind-badge" style="color:var(--gold);border-color:var(--gold)"><svg class="ic"><use href="#i-cloud"></use></svg>云端托管</span>' +
     '</div>' +
     '<div class="url-row"><a class="u" href="' + esc(h.url) + '" onclick="openUrl(' + jsq(h.url) + ');return false" title="点击打开">' + esc(h.url) + '</a>' +
       '<button type="button" class="cp" onclick="copyText(' + jsq(h.url) + ')" title="复制网址" aria-label="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
@@ -154,7 +154,7 @@ function appCard(a) {
     (a.risky ? '<div class="risky-badge">⚠ ' + esc(a.risky) + '</div>' : '') +
     '<div class="url-row"><a class="u" href="' + esc(a.url) + '" onclick="openUrl(' + jsq(a.url) + ',' + jsq(a.id) + ');return false" title="点击打开">' + esc(a.url) + '</a>' +
       '<button type="button" class="cp" onclick="copyText(' + jsq(a.url) + ')" title="复制网址" aria-label="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
-    '<div class="app-meta">' + pvText + ' · ' + (a.pinned ? "🔐 口令保护 · " : "") + (a.auth_kind ? "🔑 代填上游凭据 · " : "") + (a.expires_at ? '<span class="badge-exp' + (a.expires_at - Date.now()/1000 < 3600 ? " soon" : "") + '">⏳ 剩余 ' + fmtRemain(a.expires_at) + '</span> · ' : "") + esc(a.started) + ' ' + launched + aliveTxt + '</div>' +
+    '<div class="app-meta">' + pvText + ' · ' + (a.pinned ? "<svg class="ic"><use href="#i-lock"></use></svg>口令保护 · " : "") + (a.auth_kind ? "<svg class="ic"><use href="#i-key"></use></svg>代填上游凭据 · " : "") + (a.expires_at ? '<span class="badge-exp' + (a.expires_at - Date.now()/1000 < 3600 ? " soon" : "") + '"><svg class="ic"><use href="#i-hourglass"></use></svg>剩余 ' + fmtRemain(a.expires_at) + '</span> · ' : "") + esc(a.started) + ' ' + launched + aliveTxt + '</div>' +
     '<div class="qr-panel" id="qr-' + esc(a.id) + '"><div class="q" id="qrs-' + esc(a.id) + '"></div><div class="t">扫码直达应用；给客户看请用「分享链接」</div></div>' +
     '<div class="app-actions">' +
       '<button class="btn btn-sm" onclick="openDrawer(' + jsq(a.id) + ')">详情</button>' +
@@ -163,6 +163,7 @@ function appCard(a) {
       '<button class="btn btn-sm" onclick="openUrl(' + jsq(a.url) + ',' + jsq(a.id) + ')">打开</button>' +
       '<span style="flex:1"></span>' +
       '<button class="btn btn-sm btn-danger" onclick="askStop(' + jsq(a.id) + ',' + jsq(a.name) + ')">停止</button>' +
+      '<button class="btn btn-sm btn-danger" onclick="askRemove(' + jsq(a.id) + ',' + jsq(a.name) + ')">删除</button>' +
     '</div></div>';
 }
 function toggleQr(id) {
