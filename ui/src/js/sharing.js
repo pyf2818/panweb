@@ -106,7 +106,7 @@ async function loadDomain() {
     return;
   }
   if (!d.data.configured) {
-    body.innerHTML = '<div class="dm-step">✅ 已授权 <input class="dm-input" id="dm-domain" placeholder="例如 demo.你的域名.com">' +
+    body.innerHTML = '<div class="dm-step">✅ 已授权 <label class="sr-only" for="dm-domain">固定域名</label><input class="dm-input" id="dm-domain" placeholder="例如 demo.你的域名.com">' +
       '<button class="btn btn-sm btn-primary" id="dm-go" onclick="domainSetup()">启用固定域名</button></div>' +
       '<div class="d-hint">将自动创建命名隧道并写入 DNS 路由（约 10-30 秒）。启用后在应用详情里「绑定」。</div>';
     return;
@@ -198,12 +198,12 @@ async function savePin() {
 function askStop(id, name) {
   stopTarget = id;
   document.getElementById("stop-sub").textContent = "停止「" + name + "」后网址立即失效；若该应用由 panweb 启动，应用进程也会一并停止。";
-  document.getElementById("stop-overlay").classList.add("show");
+  openLayer("stop-overlay", "#stop-overlay .modal-foot .btn", document.activeElement);
 }
 async function doStop() {
   if (!stopTarget) return;
   const d = await api("/api/stop", {target: stopTarget});
-  document.getElementById("stop-overlay").classList.remove("show");
+  closeLayer("stop-overlay");
   if (!d.ok) {
     const err = d.error || {};
     toast(err.message || "停止失败", false);
@@ -218,8 +218,5 @@ async function doStop() {
 }
 document.getElementById("stop-btn").addEventListener("click", doStop);
 document.querySelectorAll(".overlay").forEach(ov =>
-  ov.addEventListener("click", e => { if (e.target === ov) ov.classList.remove("show"); }));
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") document.querySelectorAll(".overlay").forEach(ov => ov.classList.remove("show"));
-});
+  ov.addEventListener("click", e => { if (e.target === ov) closeLayer(ov.id); }));
 

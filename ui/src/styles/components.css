@@ -89,6 +89,7 @@
   .ag-btn.rm:hover { color: var(--danger); border-color: var(--danger); }
   .ag-btn:disabled { opacity: .45; cursor: not-allowed; }
   .say {
+    display: block; width: 100%; text-align: left; font: inherit;
     font-size: 12px; color: var(--muted); background: var(--soft-bg); border: 1px dashed var(--border);
     border-radius: 9px; padding: 8px 11px; margin-top: 7px; cursor: pointer; transition: all .2s;
     line-height: 1.6;

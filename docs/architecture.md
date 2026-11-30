@@ -48,7 +48,7 @@ src/panweb/
   agents.py                 # 本机 Agent 技能安装、终端可执行的 Agent 白名单与命令行
   installer.py              # 一键安装 cloudflared
   menubar.py                # Swift 菜单栏构建
-  packaging.py              # macOS App 构建（内置资源，仍需系统 python3 3.9+）
+  packaging.py              # macOS App 构建（内置 relocatable Python 与全部运行资源）
   console.py                # 控制台守护进程
   system.py                 # 系统全景、离线打包
   diagnostics.py            # 脱敏诊断包：字段掩码 + 出包前自审（混进密钥就拒绝）
@@ -56,6 +56,8 @@ src/panweb/
   update.py                 # 检查 GitHub Releases、按架构挑包、许可窗口内取回升级包
   mcp_server.py             # MCP stdio 服务
   proxy.py                  # 内置代理子进程：口令门禁、分享页、转发、WebSocket、静态服务
+  proxy_body.py             # HTTP/1.1 帧解析：TE/CL、chunked、trailer 与大小限制
+  jobs.py                   # 后台任务、single-flight、request_id 幂等与进度轮询
   ui_server.py              # 控制台 HTTP 服务与路由
   ui_get.py                 # 控制台只读 API（GET 路由）
   ui_actions.py             # 控制台动作 API（POST 路由）与写操作辅助
@@ -64,13 +66,14 @@ src/panweb/
   licensing.py              # 离线许可（仅发行构建启用；默认开放版不校验）
   cli_commands.py           # 各命令的输出渲染（JSON / 人类可读）
   cli.py                    # argparse 定义与调度（唯一入口 main）
-ui/src/                     # 前端源码：6 CSS + 10 JS + 2 partials + index + manifest
+ui/src/                     # 前端源码：manifest 驱动的 CSS/JS + 2 partials + index
 ui/index.html               # 构建产物（文件头有「请勿直接编辑」横幅）
 ui/vendor/                  # 第三方前端库（qrcode.js、xterm.js + fit/canvas 插件，原样引入不拆改）
 site/                       # 项目介绍页（独立静态站：index + 3 CSS + 4 JS，可用 panweb pages 发布）
 tools/build_ui.py           # 组装前端为单文件
 tools/build_zipapp.py       # 构建单文件分发 dist/panweb.pyz
-tools/build_dmg.py          # macOS 安装包：调用 install-app 造 App，再 hdiutil 打成 dmg
+tools/build_dmg.py          # macOS 安装包：固定 standalone Python → install-app → hdiutil
+tools/build_python_runtime.py # 双架构 CPython 下载、摘要/路径校验与 runtime 自检
 tools/license_tool.py       # 卖家侧离线许可签发
 tests/                      # 单元、CLI、代理、子进程集成、控制台安全、许可、构建与体积守卫
 docs/architecture.md        # 本文
@@ -181,7 +184,7 @@ panweb (CLI / App)
 
 | 文件 | 内容 | 权限 |
 | --- | --- | --- |
-| `state.json` | 发布条目（id/name/url/pid/proxy_port/share_token/expires_at/host_mode/auth_kind/check…） | 600 |
+| `state.json` | 发布条目（id/name/url/pid/proxy_port/share_token/expires_at/host_mode/auth_kind/check…）；损坏时先隔离为 `state.corrupt-*` 再重建 | 600 |
 | `state.lock` | 跨进程 flock | 600 |
 | `meta.json` | 通知开关、owner grace、累计停止数 | 600 |
 | `activity.json` | 最近 200 条操作 | 600 |
@@ -230,6 +233,9 @@ panweb (CLI / App)
 | 边界 | 措施 |
 | --- | --- |
 | 控制台 | 仅回环监听；Host/Origin 白名单；POST 必须 `application/json`；CSP；不发布自身端口 |
+| 状态写入 | JSON 原子替换 + 跨进程 flock；坏 JSON 或错误结构先隔离备份，隔离失败则拒绝覆盖原文件 |
+| HTTP 请求帧 | 拒绝 TE+CL、重复/非法 TE/CL、负数/超长/非十六进制 chunk、非 CRLF 分隔、不完整 body 与畸形 trailer；trailer 上限 64KB；解码后移除原始帧头并重建 Content-Length；body 读取超时 30 秒 |
+| 本机预览 | 只读取 `127.0.0.1` 目标并检查 X-Frame-Options/CSP；不直接把 `entry.url` 放入 iframe；sandbox 禁嵌时明确降级 |
 | 静态发布 | `realpath + commonpath`；拒绝 dotfile、根外符号链接、系统根目录；只读；SPA 回退不绕过防护 |
 | 口令 | 随机盐 + SHA-256；常量时间比较；10 分钟 8 次失败限流；Secure/HttpOnly/SameSite Cookie |
 | 分享页 | 令牌常量时间比较；HTML 全量转义；`noindex`；统计路径脱敏；访客提示只说明"会遇到什么"，不泄露本机端口/路径 |
@@ -241,7 +247,7 @@ panweb (CLI / App)
 | 目录选择器 | 只列目录、不列文件与隐藏项、不跟随符号链接、单次上限 400 条；路径由本机 realpath 解析，界面传不进任意读文件的能力（读内容仍走静态发布那套边界） |
 | 本机 Agent 终端 | 只有回环控制台能调用；Agent 二进制按固定白名单（Claude Code / Codex / OpenCode）从 PATH 解析，界面传不进可执行文件路径与命令行，只传「选哪个 Agent + 工作目录 + 键盘字节」；工作目录必须是本机已存在目录（`realpath` 后使用）；并发 4 个、画面缓冲每端 300KB 截尾、单次写入 32KB 上限、尺寸钳制在 20-400 列 × 6-200 行；关闭会话先终止子进程，仍活着就 `killpg` 整组；控制台退出时统一回收，不留孤儿。Agent 仍以主人身份执行——它能动本机，这是这个功能的定义而不是漏洞 |
 | 诊断包 | 递归掩码含 token/password/secret/pin/key/cookie/authorization 的字段；跳过 `secrets`/`pins`/`visits`；出包后重新读一遍 zip 自审，混进未脱敏字段即报错并删除坏包 |
-| 更新 | 数据源固定为 GitHub Releases（`PANWEB_RELEASE_REPO` 可覆盖）；先查许可的 1 年更新窗口，过期拒绝（`license_expired`）；只接受 `https://` 资源；落地核对 Release 记录的大小，不符即丢弃；打印 SHA-256 供比对，真正的信任链是 Developer ID 签名与苹果公证；**不替换正在运行的 App** |
+| 更新 | 数据源固定为 GitHub Releases（`PANWEB_RELEASE_REPO` 可覆盖）；开放版不检查更新窗口，商业发行版先查 1 年权益；只接受 HTTPS、basename 与 Release size，DMG 必须匹配本机架构（无匹配才允许跨平台 `.pyz`）；512MB 与 300 秒下载上限，落地核对 SHA-256；**不替换正在运行的 App** |
 | 许可 | 离线 RSA 签名；机器指纹哈希；不联网、不采集使用数据 |
 
 ## 6. 前端架构
@@ -254,10 +260,23 @@ ui/src/partials/           # 主区页面与浮层（pages/overlays）
 ui/src/styles/base.css     # 变量、重置、排版、主题
 ui/src/styles/layout.css   # 拖拽手柄、侧栏、顶栏
 ui/src/styles/components.css # 按钮、卡片、统计、应用卡、许可
-ui/src/styles/overlays.css # 弹窗、抽屉、Toast、命令面板
-ui/src/styles/terminal.css # 终端页：整幅布局、工具条、xterm 容器配色
-ui/src/js/core.js          # 状态、API、轮询、主题、工具、渲染
-ui/src/js/apps.js          # 动作、发布、详情抽屉、分享/统计
+ui/src/styles/console.css   # 常驻三栏、资产rail、详情rail、部署状态
+ui/src/styles/responsive.css # 窄屏抽屉与触控尺寸
+ui/src/styles/deploy.css    # 部署链接、分组、二维码与托管提示
+ui/src/styles/workbench.css # 表单、快捷指令、舞台与移动输入
+ui/src/styles/overlays.css  # 弹窗、抽屉、Toast、命令面板
+ui/src/styles/terminal.css  # 终端页：整幅布局、工具条、xterm 容器配色
+ui/src/js/core.js           # 状态、API、轮询、主题、工具、渲染
+ui/src/js/workbench.js      # 资产筛选/时间线、三栏选择与焦点保持
+ui/src/js/viz.js            # 右栏部署详情与本机/托管/停止快照
+ui/src/js/viz_qr.js         # 二维码放大与 PNG 下载
+ui/src/js/depgroups.js      # 详情分组折叠与最近访客
+ui/src/js/lastpub.js        # 停止快照与按原配置重新发布
+ui/src/js/stage.js          # 中栏预览/新建/快捷指令与返回
+ui/src/js/preview.js        # 仅通过本机预览 API 加载 sandbox iframe
+ui/src/js/publish_form.js   # 四种发布表单、默认值、候选与项目识别
+ui/src/js/publish.js        # 可恢复发布任务、幂等提交与串行轮询
+ui/src/js/a11y.js           # 弹窗/抽屉焦点锁定、Escape、背景 inert 与焦点恢复
 ui/src/js/sharing.js       # 分享图、固定域名、安装、停止
 ui/src/js/license.js       # 试用/激活/解除与状态展示
 ui/src/js/workspace.js     # 三栏伸缩、页面切换、系统、更新检查、命令面板
@@ -273,6 +292,10 @@ ui/src/manifest.json       # 组装顺序
 `tools/build_ui.py` 读取 manifest，把 CSS/JS 内联进单个 `ui/index.html`，再按
 `LIBRARY_SLOTS` 注入第三方库（qrcode.js、xterm.js 与 fit/canvas 插件、xterm 样式，
 都在 `ui/vendor/`）；`--check` 用于 CI。运行期仍然只分发一个 HTML，无构建步骤依赖。
+
+**三栏与任务状态**：左栏是资产，中栏是预览 / 新建 / 快捷指令，右栏是部署详情；功能页切换与滚动不拆散三栏，≤900px 时改为抽屉。发布任务由 `publish.js` 独立持有，不随表单卸载取消；同一 `request_id` 在后端 30 分钟窗口内复用同一 job，运行中的同目标请求也归一。任务/幂等记录都在内存中，页面完整刷新或控制台重启后会进入 `lost`，不伪装成成功。
+
+**无障碍**：`a11y.js` 统一管理弹窗与抽屉的焦点锁定、Tab 循环、Escape、背景 `inert` 与焦点恢复。可点击项优先使用原生 button/link；发布页签实现 ARIA tabs + roving tabindex + 方向键；表单控件有关联 label；触控目标在粗指针下至少 44px、窄屏主要控件 48px。
 
 **氛围层**（`fx.js` + `decor.css`）的契约：它是背景，不是主角。三层由远到近是
 光带（`body::before`，z-index -3）→ 颗粒质感（`body::after`，-2）→ 隧道粒子（`#fx`，-1），
@@ -304,17 +327,9 @@ ui/src/manifest.json       # 组装顺序
 ## 8. 打包与分发
 
 - **源码运行**：`./panweb` 薄启动器 + `src/panweb` + `ui/index.html`。
-- **macOS App**：`panweb install-app` 复制 `src/panweb`、`ui`、`skill`、`assets`、cloudflared，
-  生成 `~/Applications/panweb.app`；launcher 设置 `PANWEB_RESOURCE_ROOT` 与入口路径。
-  Python 解释器不随包分发，运行时使用系统 `python3`；没有命令行工具时 launcher 会引导安装。
-- **macOS 安装包**：`python3 tools/build_dmg.py`（`make dmg`）先用同一条 `install-app` 命令在临时
-  目录造 App，再用 `hdiutil` 打成 `dist/panweb-<版本>-<架构>.dmg`（UDZO，内含拖拽用的
-  `Applications` 软链与安装说明）。安装包只是构建产物，`dist/`、`*.dmg` 与 `keys/` 都在
-  `.gitignore` 里。签名由 `codesign.py` 负责：**没有配置身份就退回 ad-hoc**（首次打开需右键
-  「打开」），配了 `PANWEB_SIGN_IDENTITY` 就按"先里后外"签 `panweb-launcher` 与内置
-  `cloudflared`，再带 entitlements 签 bundle；只有真用 Developer ID 签名时才走苹果公证
-  （`notarytool submit --wait` → `spctl --assess` → `stapler staple`），「安装说明」与构建
-  日志都会如实反映当前到底签成没签成——不拿 ad-hoc 冒充已公证。
+- **macOS App**：`panweb install-app --python-runtime <目录>` 复制 `src/panweb`、`ui`、`skill`、`assets`、cloudflared 与固定版 standalone CPython 3.11.18，生成 `~/Applications/panweb.app`；launcher 设置资源路径并清除 `PYTHONHOME`/`PYTHONPATH`，直接调用 `Contents/Resources/python/bin/python3.11`。构建前校验版本、本机架构、`sys.prefix` 与 `ssl/ctypes/sqlite3/zlib/hashlib`，App 运行时不依赖系统 Python。
+- **macOS 安装包**：`python3 tools/build_dmg.py`（`make dmg`）通过 `tools/build_python_runtime.py` 获取 Astral relocatable runtime：固定 release `20261123`、精确字节数与 SHA-256、HTTPS、128 MiB 上限、300 秒时限、归档路径/链接逃逸检查；缓存在 `.cache/python-3.11.18-<架构>`。随后用同一条 `install-app` 命令造 App，再用 `hdiutil` 打成 `dist/panweb-<版本>-<架构>.dmg`（UDZO，内含拖拽用的 `Applications` 软链与安装说明）。安装包只是构建产物，`dist/`、`*.dmg` 与 `keys/` 都在 `.gitignore` 里。
+- **签名与公证**：`codesign.py` 递归识别 thin/fat Mach-O，不用 `--deep` 签名；按 dylib/扩展模块 → Python 主程序/launcher/cloudflared → bundle → DMG 的顺序签名并严格验证。未配身份时 ad-hoc 仅供开发；一旦配置 Developer ID，签名或公证失败立即中止。公证顺序为 `notarytool submit --wait` → `spctl --assess` → `stapler staple`。CI 在 `macos-15` 与 `macos-15-intel` 分别构建 thin DMG，runtime 与 cloudflared 都使用本机架构。
 - **单文件 zipapp（可选）**：`tools/build_zipapp.py` 生成 `dist/panweb.pyz`；
   `runtime.read_resource()` 支持从 zip 读取 UI/模板，技能目录回退到已安装副本。
 - 运行期不需要 pip 依赖；Python 标准库 + cloudflared 即可。
@@ -361,6 +376,10 @@ ui/src/manifest.json       # 组装顺序
 | 签名与公证 | `test_codesign.py`：无身份退回 ad-hoc、有身份时先内后外且失败不越级、dmg 只签外层、凭据缺失即跳过公证、keychain profile 优先于 API 三件套、不完整的三件套被忽略、submit→assess→staple 顺序 |
 | 更新 | `test_update.py`：版本号解析（`v` 前缀、补零、乱串归零、1.10 > 1.9）、按架构挑包与 `.pyz` 兜底、同版本不算新、404/断网/返回结构异常都如实报错、许可窗口过期拒绝下载、下载大小不符即丢弃、只接受 `https://`、SHA-256 正确、失败不留 `.part` |
 | 控制台 | Host/Origin 拒绝、JSON Content-Type、自身端口拒绝发布、旧应用补分享令牌、`/api/compat` 不回显密钥、`/api/check` 落盘 |
+| 后台任务 | `test_jobs.py`/`test_ui_jobs.py`：运行中同目标 single-flight、request_id 终态幂等、TTL 过期、folder realpath 归一、无效请求在启动前拒绝 |
+| 状态损坏 | `test_state_corrupt.py`：坏 JSON 与结构错误隔离、备份不覆盖、隔离失败拒绝写入 |
+| 请求帧 | `test_proxy_body.py`/`test_proxy_semantics.py`：歧义 TE/CL、chunk/trailer 边界、解码后 Content-Length 与端到端拒绝 |
+| 前端无障碍 | `test_ui_accessibility.py`：label/id、原生点击控件、ARIA tabs/combobox、焦点陷阱、通知状态、触控尺寸 |
 | 构建 | `build_ui.py --check` 产物一致、生成物横幅、模块体积上限、全模块可导入、zipapp 可执行 |
 | 集成 | 真实代理 + 临时静态目录 + 临时 HOME；隧道相关使用 fake cloudflared；`_spawn_proxy` 拉起的子进程转发、分享页与口令门禁 |
 

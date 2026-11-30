@@ -69,6 +69,8 @@ def build_parser():
                    help="强制永久，不沿用上次的有效期")
     p.add_argument("--no-check", action="store_true",
                    help="发布后不做访客视角自检（默认会自检并给出结论）")
+    p.add_argument("--i-know-the-risk", action="store_true",
+                   help="显式确认发布 Ollama/ComfyUI/Gradio 等高危服务")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_publish)
 
@@ -111,6 +113,8 @@ def build_parser():
                    help="强制永久，不沿用上次的有效期")
     p.add_argument("--no-check", action="store_true",
                    help="发布后不做访客视角自检")
+    p.add_argument("--i-know-the-risk", action="store_true",
+                   help="显式确认发布 Ollama/ComfyUI/Gradio 等高危服务")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_run)
 
@@ -175,8 +179,10 @@ def build_parser():
     p.set_defaults(func=cmd_console)
 
     p = sub.add_parser("install-app",
-                       help="构建 macOS 应用（内置 cloudflared，双击即用；需系统 python3）")
+                       help="构建 macOS 应用（内置 Python、cloudflared 与 UI，双击即用）")
     p.add_argument("--out", help="输出路径（默认 ~/Applications/panweb.app）")
+    p.add_argument("--python-runtime", required=True,
+                   help="tools/build_python_runtime.py 生成的 standalone Python 目录")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_install_app)
 

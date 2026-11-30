@@ -21,12 +21,14 @@ class PythonVersionGuardTests(unittest.TestCase):
         self.assertIn("3, 9", text)
         self.assertIn("SystemExit", text)
 
-    def test_app_launcher_rejects_python_below_39(self):
+    def test_app_launcher_uses_embedded_python(self):
         script = packaging.app_launcher_script()
-        self.assertIn("version_info", script,
-                      "App 双击启动器要给出可读的版本错误")
-        self.assertIn("3, 9", script)
-        self.assertIn("osascript", script)
+        self.assertIn('PY="$DIR/python/bin/python3.11"', script)
+        self.assertNotIn("command -v python3", script)
+        self.assertNotIn("xcode-select", script)
+        self.assertNotIn("version_info >=", script)
+        self.assertIn("PYTHONNOUSERSITE=1", script)
+        self.assertIn("unset PYTHONHOME PYTHONPATH", script)
 
     def test_installer_checks_python_version(self):
         text = read("install.sh")
@@ -50,7 +52,7 @@ class ClaimTests(unittest.TestCase):
 
     def test_docs_state_python_minimum(self):
         self.assertIn("3.9", read("README.md"))
-        self.assertIn("3.9", read("tools", "build_dmg.py"))
+        self.assertIn("3.11.18", read("tools", "build_dmg.py"))
 
 
 if __name__ == "__main__":

@@ -38,7 +38,8 @@
     background: transparent; color: var(--ink); box-sizing: border-box; font-family: var(--sans);
   }
   #kz-list { max-height: 320px; overflow-y: auto; border-top: 1px solid var(--border); }
-  .kz-item { padding: 11px 20px; font-size: 13.5px; cursor: pointer; display: flex; gap: 10px; align-items: center; }
+  .kz-item { width: 100%; padding: 11px 20px; font-size: 13.5px; cursor: pointer; display: flex; gap: 10px; align-items: center;
+  text-align: left; border: 0; background: none; color: inherit; font-family: var(--sans); }
   .kz-item.sel, .kz-item:hover { background: var(--accent-soft); color: var(--accent-deep); }
   .kz-item .k { color: var(--faint); font-size: 11px; margin-left: auto; }
   .share-actions { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
@@ -85,9 +86,9 @@
   .detect-line.err { background: var(--danger-soft); color: var(--danger); }
   .cand-list { display: flex; flex-direction: column; gap: 7px; max-height: 200px; overflow-y: auto; margin-bottom: 14px; }
   .cand {
-    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px;
     border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: all .15s;
-    font-size: 13px;
+    font: inherit; font-size: 13px; text-align: left; background: transparent; color: var(--ink);
   }
   .cand:hover { border-color: var(--faint); }
   .cand.sel { border-color: var(--accent); background: var(--accent-soft); }
@@ -294,7 +295,15 @@
   box-shadow: var(--shadow-lift);
 }
 
+@media (pointer: coarse) {
+  .btn, .ctab, .fk-chip, .fk-row, .ag-btn, .say, .tm-pill, .tm-tab,
+  .tm-chip, .dep-cp, .dep-group-btn, .dep-act-row .btn,
+  .dep-qr-actions .btn, .dep-link .btn { min-height: 44px; }
+}
+
 @media (max-width: 640px) {
+  .tabs { overflow-x: auto; }
+  .tab { min-height: 48px; }
   .smart-note, .pub-progress, .pub-error { font-size: 12px; padding: 10px 11px; }
   .pe-actions .btn { flex: 1 1 auto; justify-content: center; }
   #pub-overlay .modal-foot .btn { flex: 1; justify-content: center; }

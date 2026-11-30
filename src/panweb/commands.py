@@ -1,7 +1,7 @@
 """控制台对话指令的保守解析：只产出结构化动作，绝不执行、不读写文件。"""
 import shlex
 
-from . import runtime
+from .publish_support import risk_gate
 
 MAX_COMMAND_LEN = 200
 
@@ -212,12 +212,14 @@ def parse_command(text, defaults=None):
             return _error(
                 "一次只能发布一个目标",
                 "先发布一个，再执行下一条；例如：发布 3000")
-        if port and runtime.RISKY_PORTS.get(port):
-            return _error(
-                "端口 %d 是%s，不能从指令直接公开" %
-                (port, runtime.RISKY_PORTS[port]),
-                "改用「高级发布」并勾选风险确认，或先给应用加访问口令",
-                kind="risky_port")
+        if port:
+            verdict = risk_gate(port)
+            if verdict["blocked"]:
+                return _error(
+                    "端口 %d 是%s，不能从指令直接公开" %
+                    (port, verdict["label"]),
+                    "改用「高级发布」并勾选风险确认，或先给应用加访问口令",
+                    kind="risky_port")
         action = "pages" if folder else "publish"
     elif verb == "run":
         if len(target_tokens) > 1:

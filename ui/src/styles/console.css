@@ -1,7 +1,8 @@
 /* ================= 三栏深空工作台：布局与组件 ================= */
 :root {
-  --rail-w: 300px;
-  --viz-w: 324px;
+  /* 侧栏随窗口收缩，把宽度让给中栏操作区；大屏仍保持上限不拉伸 */
+  --rail-w: clamp(236px, 18vw, 300px);
+  --viz-w: clamp(276px, 21.5vw, 324px);
   --console-pad: 18px;
 }
 
@@ -114,7 +115,7 @@ body {
 .rail .env-license { margin-top: 6px; }
 
 /* ---------- 中栏：导航 + 常驻三栏 ---------- */
-.main { flex: 1; min-width: 0; max-width: none; padding: 0 22px 40px; }
+.main { flex: 1; min-width: 0; max-width: none; padding: 0 18px 40px; }
 .topbar {
   position: sticky; top: 0; z-index: 30;
   display: flex; flex-direction: column; align-items: stretch; gap: 10px;
@@ -143,6 +144,21 @@ body {
 .topbar-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-sub .warn-text { color: var(--danger); }
 .topbar-actions { display: flex; gap: 7px; align-items: center; flex-shrink: 0; flex-wrap: wrap; }
+.pub-taskbar {
+  display: flex; align-items: center; gap: 9px; position: relative; z-index: 29;
+  flex: 0 0 auto;
+  margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--accent);
+  border-radius: 10px; background: var(--accent-soft); color: var(--accent-deep);
+  font-size: 12.5px; line-height: 1.5;
+}
+.pub-taskbar[hidden] { display: none; }
+.pub-taskbar #pub-taskbar-text { flex: 1; min-width: 0; }
+.pub-taskbar[data-state="failed"],
+.pub-taskbar[data-state="lost"] { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.pub-taskbar[data-state="succeeded"] { border-color: var(--online); }
+.pub-taskbar[data-state="succeeded"] .pp-dot,
+.pub-taskbar[data-state="failed"] .pp-dot,
+.pub-taskbar[data-state="lost"] .pp-dot { animation: none; }
 .drawer-btn { display: none; }
 .theme-btn { font-family: var(--mono); font-size: 11.5px; gap: 6px; }
 .theme-btn svg { width: 15px; height: 15px; color: var(--accent); }
@@ -154,6 +170,16 @@ body {
   height: calc(100vh - 214px);
   border: 1px solid var(--border); border-radius: 14px;
   background: var(--conv-bg); overflow: hidden;
+}
+
+/* 桌面端：中栏卡片铺满剩余高度，不再依赖“顶部导航 + 内边距”的魔法数字，
+   预览或空态都不会在下方留下空白。移动端仍走单栏抽屉布局。 */
+@media (min-width: 901px) {
+  body[data-page="apps"] .main { height: 100dvh; display: flex; flex-direction: column; padding-bottom: 12px; }
+  body[data-page="apps"] .topbar { flex: 0 0 auto; }
+  body[data-page="apps"] #page-apps { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body[data-page="apps"] .workbench { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body[data-page="apps"] .stage { flex: 1; min-height: 0; height: auto; }
 }
 .stage-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -194,7 +220,7 @@ body {
 }
 
 .pv-frame { flex: 1; min-height: 0; border-radius: 10px; overflow: hidden; background: var(--field-bg); }
-.pv-frame iframe { width: 100%; height: 100%; min-height: 360px; border: 0; display: block; background: #fff; }
+.pv-frame iframe { width: 100%; height: 100%; min-height: 0; border: 0; display: block; background: #fff; }
 .pv-loading {
   margin: auto; display: flex; align-items: center; gap: 10px;
   color: var(--muted); font-family: var(--mono); font-size: 12px;
@@ -330,50 +356,3 @@ body {
   z-index: 60; backdrop-filter: blur(2px);
 }
 body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
-
-/* ---------- 移动端 / 窄屏 ---------- */
-@media (max-width: 900px) {
-  body { display: block; }
-  .rail {
-    position: fixed; left: 0; top: 0; bottom: 0; height: 100vh;
-    width: min(86vw, 340px); flex-basis: auto; transform: translateX(-102%);
-    transition: transform .28s ease; z-index: 70; box-shadow: var(--drawer-shadow);
-  }
-  body.rail-open .rail { transform: translateX(0); }
-  .rail .drawer-x { display: block; }
-  .viz {
-    position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 68vh;
-    width: auto; flex-basis: auto; transform: translateY(104%);
-    transition: transform .28s ease; z-index: 70; border-left: 0;
-    border-top: 1px solid var(--accent); border-radius: 16px 16px 0 0;
-    box-shadow: var(--sheet-shadow);
-  }
-  body.viz-open .viz { transform: translateY(0); }
-  .viz .drawer-x { display: block; }
-  .drag-h { display: none; }
-  .main { padding: 10px 12px 84px; }
-  .topbar-nav a { min-height: 44px; }
-  .topbar-actions { flex-shrink: 1; gap: 6px; }
-  .topbar-actions .drawer-btn { display: inline-flex; min-height: 48px; }
-  .topbar-actions .btn { min-height: 48px; }
-  .theme-label { display: none; }
-  .theme-btn, .bell-btn { justify-content: center; min-width: 48px; padding-left: 8px; padding-right: 8px; }
-  .bell-label { display: none; }
-  .topbar-new { display: inline-flex; justify-content: center; min-width: 48px; }
-  #topbar-pub { display: none; }
-  .stage { height: calc(100dvh - 238px); min-height: 420px; }
-  .stage-head { padding: 10px 12px; }
-  .stage-tools { gap: 6px; }
-  .stage-tools .btn { min-height: 44px; }
-  .stage-body { padding: 10px; }
-  .stage-quickbar {
-    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin;
-    padding: 8px 10px; -webkit-overflow-scrolling: touch;
-  }
-  .quick-btn { flex: 0 0 auto; min-height: 48px; padding: 10px 14px; }
-  .stage-note { font-size: 12px; padding: 8px 12px; }
-  .stage .field input, .stage .field select, #in-files { font-size: 16px; min-height: 44px; }
-  .asset-item, .rail-search, .rail-mini { min-height: 48px; }
-  .rail-search input { font-size: 16px; }
-  .viz .btn { min-height: 48px; }
-}

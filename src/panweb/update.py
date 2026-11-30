@@ -21,6 +21,8 @@ from .store import log_activity
 
 RELEASE_REPO = os.environ.get("PANWEB_RELEASE_REPO") or "pyf2818/panweb"
 API_TIMEOUT = 12.0
+DOWNLOAD_TIMEOUT = 300.0
+MAX_UPDATE_BYTES = 512 * 1024 * 1024
 USER_AGENT = "panweb/%s" % runtime.PANWEB_VERSION
 VERSION_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
 
@@ -67,29 +69,58 @@ def latest_release():
 def find_checksum_asset(release):
     """找到 Release 里的 SHA-256 清单；没有就返回 None。"""
     for item in release.get("assets") or []:
+        if not isinstance(item, dict):
+            continue
         name = str(item.get("name", ""))
         if name in ("SHA256SUMS", "sha256sums.txt", "checksums.txt"):
             return item
     return None
 
 
+def _arch_aliases():
+    machine = platform.machine().lower()
+    return {
+        "arm64": ("arm64", "aarch64"),
+        "aarch64": ("arm64", "aarch64"),
+        "x86_64": ("x86_64", "amd64"),
+        "amd64": ("x86_64", "amd64"),
+    }.get(machine, (machine,))
+
+
+def _valid_asset(item):
+    name = str(item.get("name") or "")
+    url = str(item.get("browser_download_url") or "")
+    if not name or os.path.basename(name) != name or not url.startswith("https://"):
+        return False
+    try:
+        size = int(item.get("size") or 0)
+    except (TypeError, ValueError):
+        return False
+    return 0 < size <= MAX_UPDATE_BYTES
+
+
 def pick_asset(release):
-    """挑本机这个架构的 dmg，其次任意 dmg，最后 .pyz。"""
+    """只选本机架构的安装包；没有匹配包时可选跨平台 pyz。"""
     checksums = find_checksum_asset(release)
     release_checksums = None
     if checksums:
-        # 只是给后续 apply 用的内部字段，不影响 CLI 对外 JSON 的字段语义。
         release_checksums = checksums.get("browser_download_url")
-    assets = release.get("assets") or []
-    arch = platform.machine().lower()
-    named = [a for a in assets if str(a.get("name", "")).endswith(".dmg")]
-    want = [a for a in named if arch in str(a.get("name", "")).lower()]
-    for item in (want or named):
+    assets = [a for a in (release.get("assets") or []) if isinstance(a, dict)]
+    named = [a for a in assets if str(a.get("name", "")).endswith(".dmg")
+             and _valid_asset(a)]
+    aliases = _arch_aliases()
+    want = []
+    for item in named:
+        lower = str(item.get("name", "")).lower()
+        if any(re.search(r"(?:^|[-_.])%s(?:$|[-_.])" % re.escape(alias), lower)
+               for alias in aliases):
+            want.append(item)
+    for item in (want or [])[:1]:
         return {"name": item.get("name"), "url": item.get("browser_download_url"),
                 "size": item.get("size"), "kind": "dmg",
                 "checksums_url": release_checksums}
     for item in assets:
-        if str(item.get("name", "")).endswith(".pyz"):
+        if str(item.get("name", "")).endswith(".pyz") and _valid_asset(item):
             return {"name": item.get("name"),
                     "url": item.get("browser_download_url"),
                     "size": item.get("size"), "kind": "pyz",
@@ -151,9 +182,9 @@ def core_update_apply():
         raise PanwebError(4, "checksum",
                           "发布记录缺少 SHA256 校验清单，已拒绝取回升级包",
                           "请发布者上传 SHA256SUMS 后再试；没有摘要就不下载")
-    _download(asset["url"], target)
+    _download(asset["url"], target, expected_size=int(asset["size"]))
     size = os.path.getsize(target)
-    if asset.get("size") and abs(size - int(asset["size"])) > 1024:
+    if abs(size - int(asset["size"])) > 1024:
         _discard(target)
         raise PanwebError(4, "checksum", "下载大小与发布记录不符，已丢弃")
     digest = sha256_of(target)
@@ -197,19 +228,33 @@ def _expected_sha256(url, name):
                       "SHA256SUMS 里没有 %s 的有效摘要，已拒绝" % name)
 
 
-def _download(url, target):
+def _download(url, target, expected_size=None):
     part = target + ".part"
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    declared = int(expected_size or 0)
+    limit = min(MAX_UPDATE_BYTES, declared + 1024) if declared else MAX_UPDATE_BYTES
+    started = time.monotonic()
     try:
         with urllib.request.urlopen(req, timeout=60) as resp, \
                 open(part, "wb") as f:
+            geturl = getattr(resp, "geturl", None)
+            if geturl and not str(geturl()).startswith("https://"):
+                raise PanwebError(4, "network", "升级包重定向到了非 HTTPS 地址")
+            total = 0
             while True:
+                if time.monotonic() - started > DOWNLOAD_TIMEOUT:
+                    raise PanwebError(4, "network", "下载升级包超时，已丢弃")
                 chunk = resp.read(1 << 16)
                 if not chunk:
                     break
+                total += len(chunk)
+                if total > limit:
+                    raise PanwebError(4, "checksum", "下载大小超过发布记录上限，已丢弃")
                 f.write(chunk)
+    except PanwebError:
+        _discard(part)
+        raise
     except (urllib.error.URLError, OSError) as e:
-        # 断在半截时不能把 .part 留在本机：下次会被当成“正在下载”或占满目录
         _discard(part)
         raise PanwebError(4, "network", "下载失败：%s" % e)
     try:

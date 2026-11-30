@@ -1,6 +1,6 @@
 # panweb — 零服务器，把本机应用一键发布到公网
 
-当前版本 **1.6.0**（模块化架构 + MIT 开源 + 真终端 / 诊断 / 更新 / 签名公证）。
+当前版本 **1.6.1**（模块化架构 + MIT 开源 + 三栏控制台 / 真终端 / 诊断 / 更新 / 签名公证）。
 
 UUMit 的复刻版（逆向自 UUMit 客户端），用 **Cloudflare 快速隧道** 替代自建 frp 服务端：
 不需要申请服务器、不需要账号、不需要实名，一条命令把本机端口或文件夹发到公网。
@@ -55,12 +55,11 @@ panweb doctor                             # 自检（含 python3 版本）
 ```
 
 **不想碰终端**：在 macOS 上运行 `make dmg` 得到 `dist/panweb-<版本>-<架构>.dmg`——
-双击安装的 macOS App（内置 cloudflared、UI 与技能，无需 brew/终端；但**不内置 Python
-解释器**，运行需系统 python3 ≥ 3.9，缺失或过旧时首次启动会给出提示并引导安装
-Command Line Tools），
-打开后是本机控制台 <http://127.0.0.1:7788>。默认构建是 ad-hoc 签名、未走苹果公证，
-首次打开请右键 →「打开」；配置了 Developer ID 与公证凭据时，同一条 `make dmg`
-会自动签名 → 公证 → 装订（见「开发与测试」）。
+双击安装的 macOS App 内置固定版 CPython 3.11.18、cloudflared、UI 与技能，运行和发布子进程
+都不依赖系统 Python、brew 或终端；打开后是本机控制台 <http://127.0.0.1:7788>。
+默认构建是 ad-hoc 签名、未走苹果公证，首次打开请右键 →「打开」；配置了 Developer ID 与
+公证凭据时，同一条 `make dmg` 会自动签名 → 公证 → 装订，任一正式步骤失败即中止构建
+（见「开发与测试」）。App 仍要求 macOS 11 或更高版本。
 
 如果从非 git 渠道拿到文件后提示没有执行权限，先运行 `chmod +x panweb install.sh`。
 `doctor` 会同时检查 curl / lsof / gh / npm 等可选工具。
@@ -81,8 +80,8 @@ Command Line Tools），
 | `panweb list` | 已发布的应用与网址 |
 | `panweb stop <id\|名称\|all>` | 停止发布（隧道、静态服务器、由 panweb 启动的项目进程一并结束） |
 | `panweb status` / `panweb doctor` | 当前状态 / 环境自检 |
-| `panweb license status\|activate\|deactivate` | 查看试用/许可、离线激活、解除本机绑定 |
-| `panweb update [check\|apply]` | 查询 GitHub Releases 最新版并**取回升级包**：买断的 1 年更新窗口过期会直接拒绝；下载走 HTTPS、必须取得 SHA256SUMS 并核对摘要与大小，拿不到清单就不下载；**不替换正在运行的 App**（拖拽覆盖由你确认） |
+| `panweb license status\|activate\|deactivate` | 开放版无需激活；可选商业发行构建用于查看许可、离线激活、解除本机绑定 |
+| `panweb update [check\|apply]` | 查询 GitHub Releases 最新版并**取回升级包**：开放版不受更新窗口限制，商业发行版按买断的 1 年更新窗口校验；只选本机架构安装包（无匹配时可用跨平台 `.pyz`），下载走 HTTPS、有 512 MB 大小上限与 300 秒时限，必须取得 SHA256SUMS 并核对摘要；**不替换正在运行的版本** |
 | `panweb report [--out 目录]` | 导出**脱敏诊断包** zip：版本/环境/发布状态/最近动态/日志尾部；凭据目录、口令、访客记录与许可密钥本体一律排除，打包后还会自查一遍——混进未脱敏字段就拒绝出包并删掉 |
 
 ## 完整链路
@@ -94,9 +93,9 @@ Command Line Tools），
     → 停止时项目进程、静态服务器、隧道一并回收
 ```
 
-`panweb run` 或控制台「启动项目」Tab 一次完成全链路；Python 等其他类型请手动启动后用「发布端口」。
+`panweb run` 或控制台「启动项目」页签一次完成全链路；Python 等其他类型请手动启动后用「发布端口」。
 
-**少一步、可预期**：`publish/pages/run` 的端口、文件夹、有效期、分享选项都有默认值——文件夹默认当前目录，端口空着由 panweb 自动探测（优先上次用过的那个），有效期与分享开关沿用上次发布；只有真正跑不起来时才需要你补参数。耗时步骤（端口探测、启动项目、建立隧道）在 CLI 里逐行输出 `→` 步骤，在控制台里显示步骤列表；失败时给的是下一步动作（`重试` / `去启动项目` / `重新扫描`）而不是一条错误堆栈。PIN 只在本次会话里复用，不写进任何状态文件。
+**少一步、可预期**：`publish/pages/run` 的端口、文件夹、有效期、分享选项都有默认值——文件夹默认当前目录，端口空着由 panweb 自动探测（优先上次用过的那个），有效期与分享开关沿用上次发布；只有真正跑不起来时才需要你补参数。耗时步骤（端口探测、启动项目、建立隧道）在 CLI 里逐行输出 `→` 步骤，在控制台里显示步骤列表；失败时给的是下一步动作（`重试` / `去启动项目` / `重新扫描`）而不是一条错误堆栈。发布任务有点击防重、`request_id` 幂等和独立进度条：返回预览或切到其他页面不会中断轮询，提交响应丢失可用同一请求安全重试；完整刷新页面或控制台重启会丢失内存中的任务句柄。PIN 只在本次会话里复用，不写进任何状态文件。
 
 ### 项目级默认值 `.panweb.json`
 
@@ -129,7 +128,7 @@ src/panweb/             # 按职责分包，单文件均 < 500 行
   runtime/errors/store  # 路径、错误、原子状态与跨进程锁
   processes/tunnel      # PID/端口/cloudflared、快速隧道
   pins/visits/share     # 口令、匿名统计、分享页
-  proxy/forwarder       # 内置代理、预热隧道池
+  proxy/forwarder       # 内置代理、严格 HTTP 帧解析、预热隧道池
   publish/*             # 发布、探测守卫、默认值记忆、标题说明校验、优先级解析
   project_config        # 项目根 .panweb.json（不向上递归、未知键拒绝、权限告警）
   entries/lifecycle     # 条目状态、有效期与到期收回
@@ -143,12 +142,12 @@ src/panweb/             # 按职责分包，单文件均 < 500 行
   codesign              # Developer ID 签名 + 苹果公证（没配凭据退回 ad-hoc）
   update                # 检查 GitHub Releases / 取回升级包，受许可更新窗口约束
   ui_server/ui_actions  # 控制台 HTTP 服务 + 动作 API（只读路由在 ui_get，预览在 ui_preview）
-  jobs                  # 发布/启动等慢操作的后台任务与进度
+  jobs                  # 后台任务、single-flight 与 request_id 幂等
   licensing             # 离线许可（仅发行构建启用，默认开放版不校验）
   cli/cli_commands      # 参数解析与调度 / 命令输出渲染
   cli_render/cli_input  # 输出渲染、stdin 口令与凭据读取
   mcp_server            # MCP stdio（发布工具异步 job + get_job + 结构化回执）
-ui/src/                 # 前端源码：6 个 CSS、11 个 JS、2 个 partials + index + manifest
+ui/src/                 # 前端源码：按 manifest 组装 CSS/JS、2 个 partials + index
 ui/index.html           # tools/build_ui.py 组装的单文件产物（文件头标注「请勿直接编辑」）
 site/                   # 项目介绍页：独立静态站（index + 3 CSS + 4 JS），`panweb pages site` 即可发布
 tools/build_ui.py       # 前端组装 / --check
@@ -164,21 +163,22 @@ docs/licensing.md       # 许可运营手册
 
 ## 控制台（`panweb ui`）
 
-对标 UUMit 桌面端的完整 Web 控制台，仅绑定 127.0.0.1（只有本机能打开）。
-**布局**：左侧边栏选择模块（我的应用 / 动态与提醒 / 连接 Agent / 终端 / 系统与数据，侧栏可拖拽调宽），选中模块在主区**整幅展示**；五个页面各自独立成篇，互不挤压。
+完整 Web 控制台，仅绑定 127.0.0.1（只有本机能打开）。
 
-- **我的应用**：空态全屏 Hero 引导；应用卡自包含（网址/内嵌二维码/口令标记/访客数/分享链接/详情抽屉）
-- **路径不用复制粘贴**：终端的工作目录、发布弹窗的「发布文件夹」「启动项目」都带「选择…」，弹出本机目录浏览器（只列目录、隐藏项与符号链接不显示，还会提前告诉你这个目录能不能直接发布）
-- **动态与提醒**：发布/停止/自愈统计卡 + **访客动态（实时）** + 全宽事件时间线
-- **连接 Agent**：UUMit 风格大卡片网格，检测本机 Agent 一键装技能；安装说明复制 + 示例话术
-- **氛围层（会呼吸的背景）**：光带 + 颗粒质感 + **隧道流线粒子**三层画在内容背后，粒子走的就是本机→边缘这条链路——在线应用越多流得越密，发布/访客事件从本机节点放一圈脉冲。开销封死：30fps 上限、终端页淡出后彻底停笔、标签页隐藏自动挂起、系统「减少动态效果」时只留一张静构图
+**常驻三栏**：左栏管资产与新建，中栏承载预览 / 新建表单 / 快捷指令，右栏显示部署详情。切换动态、Agent、终端、系统页面或滚动内容都不会拆散三栏；窄屏改为单栏，通过顶部按钮打开左右抽屉。左右栏可拖拽调宽并记忆。
 
-**分享页**：代理模式的发布会自动带一个 `/__panweb/share/<token>` 分享页——收到链接的人先看到应用名、说明、有效期、在线状态和口令入口，再进入应用；链接带 OG 预览，适合直接发微信/飞书/邮件。详情抽屉里可编辑说明、预览分享页、生成分享图/文案。没有分享页的直连发布仍然零开销，只是没有统计。
+- **我的应用**：左栏支持在线 / 离线 / 到期 / 云端托管筛选；中栏显示本机安全预览、停止快照或新建表单；右栏提供链接、二维码、历史网址、状态、访客与操作
+- **发布不挡路**：端口、文件夹、启动项目、云端托管四种方式在中栏就地切换；顶部独立任务条在返回预览、切页后继续显示进度
+- **云端托管**：上传文件或站点文件夹，GitHub Pages 支持打开、复制、二维码与重新部署；关机后仍可访问，但仓库公开，不能上传敏感内容
+- **路径不用复制粘贴**：终端的工作目录、发布文件夹、启动项目都带本机目录选择器（只列目录，隐藏项与符号链接不显示）
+- **动态与提醒**：发布 / 停止 / 自愈事件、全宽时间线与通知中心；通知可跳回对应资产
+- **连接 Agent**：检测本机 Agent 并安装技能，支持复制安装说明
+- **键盘与触控**：弹窗 / 抽屉锁定焦点、Escape 关闭并恢复焦点；发布页签支持方向键；表单有显式标签，焦点环可见；粗指针触控目标至少 44px，窄屏主要控件 48px
+- **氛围层（会呼吸的背景）**：光带 + 颗粒质感 + 隧道流线粒子，遵守系统「减少动态效果」设置
 
-- **顶栏**：标题 + 「N 个应用在线 · 累计停止 X · ⚠ 需要检查」一行统计 + 通道就绪 pill + 发布按钮
-- **我的应用**：卡片自包含——网址行（点击打开/一键复制）、内嵌二维码（手机扫码直达）、高危警示、「由 panweb 启动」标记
-- **启动项目 Tab**：粘贴项目路径自动识别类型，静态直发、Node 自动 `npm run dev` 并嗅探端口
-- **动态页**：发布、停止、访客到达、控制台事件实时记录，4 秒自动刷新
+**分享页**：代理模式的发布会自动带一个 `/__panweb/share/<token>` 分享页——收到链接的人先看到应用名、说明、有效期、在线状态和口令入口，再进入应用；链接带 OG 预览，适合直接发微信/飞书/邮件。右栏可编辑说明、预览分享页、生成分享图/文案。没有分享页的直连发布仍然零开销，只是没有统计。
+
+**顶栏**：页面标题与统计、主题切换、通知、发布入口；发布任务进行中显示「返回（后台继续）」，重复点击不会创建第二个任务。
 
 无 pip 依赖：Python 3.9+ 标准库 + 单文件前端（QR 库与终端渲染库 xterm.js + fit/canvas 插件放在 `ui/vendor/`，构建时原样内联进产物，离线可用），无 npm、无运行时构建步骤。
 修改 `ui/src/` 下的 CSS/JS/HTML 模块后运行 `python3 tools/build_ui.py` 重新生成 `ui/index.html`。
@@ -230,10 +230,13 @@ CLI 现在由 `main()` 统一捕获业务错误；`--json` 模式下 stderr 最�
 - **回源 Host 默认是本机地址**：应用自己的 Host/Origin 校验因此仍然生效。`--host-mode tunnel` 会把访客看到的公网 Host 转交给应用——这是为了绕过 Jupyter/Grafana 的"未知 Host"拦截，等于让应用把公网域名当成可信来源，请在确实需要时再开。
 - **访客统计不存原始 IP**：访问指纹用本机随机密钥做 HMAC 后只存短哈希；只记录文档级请求，不记录静态资源、接口、WebSocket 或机器人预览。
 - **分享页只对代理模式生成**：分享页本身是公开的（只展示应用名/说明/有效期/在线状态），口令仍保护应用内容；链接带 `noindex` 与 `no-referrer`，不会把 token 带到应用里。
+- **损坏状态不静默覆盖**：`state.json` 无法解析或结构错误时先隔离为 `state.corrupt-*`；隔离失败会拒绝写入，保留原文件供恢复
+- **请求帧严格解析**：代理拒绝 `Transfer-Encoding + Content-Length`、重复或非法帧头、负数 / 超限 chunk、非 CRLF 分隔与畸形 trailer；转发前移除原始帧头，按解码后的 body 重建 `Content-Length`
 - **网址随发布变化**：快速隧道每次 `publish` 都是新的随机网址，`stop` 后立即失效。
 
 ## 已知限制
 
+- **发布任务不是持久队列**：任务与幂等窗口保存在控制台内存；返回预览 / 切页可继续，完整刷新页面或控制台重启后会显示状态丢失，需要先核对应用状态再重试
 - **DNS 传播**：部分网络（尤其中国内地）对新生子域名解析慢，首次过早访问可能失败几分钟。panweb 内部用 Cloudflare 边缘 IP 直连验证，不受此影响；访客打不开时等几分钟再试。自检会把这种情况归为「本机解析不到，但隧道在响应」，不会误报成应用坏了。
 - **QUIC 被吃掉时自动改走 HTTP/2**：有些网络会静默丢弃 UDP 443，cloudflared 拿到网址却撑不过几十秒，访客侧永远是 530。panweb 会探测一次（结果按进程缓存），不通就加 `--protocol http2`；也可以用 `PANWEB_TUNNEL_PROTOCOL=quic|http2|auto` 强制。
 - **速率**：Cloudflare 官方对快速隧道无 SLA，大流量/生产场景不适用。
@@ -266,7 +269,9 @@ panweb host ./dist --name 我的项目          # 整个静态站点
 ```bash
 panweb console start     # 后台守护运行（关闭终端不影响），自动开浏览器
 panweb console stop      # 停止后台控制台
-panweb install-app       # 生成 ~/Applications/panweb.app，双击即启动（可拖入程序坞）
+python3 tools/build_dmg.py   # 下载并校验固定 standalone Python，构建自包含 App/DMG
+panweb install-app --python-runtime .cache/python-3.11.18-$(uname -m)
+                              # 只构建 App（runtime 也可用 tools/build_python_runtime.py 获取）
 panweb status            # 查看运行状态（含后台 pid）
 ```
 
@@ -297,7 +302,7 @@ panweb status            # 查看运行状态（含后台 pid）
 | 🔌 MCP Server | `panweb mcp` 以 MCP stdio 协议暴露 10 个工具（发布类工具提交后立即返回 `job_id`，用 `get_job` 轮询；也可 `wait=true` 有限等待，超时不算失败）。参数有完整 JSON Schema，Agent 可直接发现 `port/folder/script/pin/expires/share/title/desc/wait` |
 | 📊 统计增强 | 24 小时 / 7 天视图切换 + 分享页浏览/应用打开拆分 + 设备/浏览器/国家/来源分布 |
 | 🧬 一键诊断包 | 「系统与数据」页或 `panweb report` 导出脱敏 zip（版本/环境/发布状态/动态/日志尾部）；凭据目录、口令、访客记录与许可密钥本体不打包，出包前还会自审一遍 |
-| ⬆️ 检查更新 | 界面与 `panweb update` 都能查 GitHub Releases 最新版；买断的 1 年窗口内可取回升级包（必须通过 SHA256SUMS 摘要校验），过期如实拒绝——**不偷偷替换正在运行的 App** |
+| ⬆️ 检查更新 | 界面与 `panweb update` 查 GitHub Releases；开放版不受更新窗口限制，商业发行版按 1 年权益校验；只选本机架构包、限制下载大小与时限并核对 SHA-256，**不偷偷替换正在运行的版本** |
 
 ## 进阶能力
 
@@ -313,7 +318,7 @@ panweb status            # 查看运行状态（含后台 pid）
 | 🗂 详情抽屉 | 网址/统计/改名/口令/实时日志一站式管理 |
 | 🤖 Agent 连接器 | 检测本机 Agent（Claude Code/Codex/ZCode/通用目录/OpenCode），一键安装 panweb 技能（只写技能目录）；装好用「把 3000 端口发出去」对话即发布；支持复制安装说明接入任意 Agent |
 | 💻 真终端 | 控制台里挂的是**真终端**（伪终端 PTY + xterm.js）：选本机已装的 Agent（Claude Code / Codex / OpenCode）和工作目录，以交互模式跑起来——彩色界面、进度条、分页器、Ctrl+C、↑↓ 翻历史都照原样，网页里的键盘直通它手上；画面按字节用 SSE 推回来，换个标签页接着看，关掉页面 Agent 不停。让它替你 discover → publish → check 完成部署 |
-| 📐 三栏工作台 | 左（导航）/中（应用）/右（动态·连接器）三栏，拖拽手柄手动伸缩，宽度记忆 |
+| 📐 三栏工作台 | 左（资产）/中（预览·新建·快捷指令）/右（部署详情）常驻；拖拽调宽、窄屏抽屉、后台任务条 |
 
 安全架构：设置口令或分享页的发布经由 panweb 内置代理（口令校验 + 访问统计 + WebSocket 透传），隧道只指向本机 127.0.0.1，源站永不直接暴露；无口令/分享的发布默认直连（零开销）。控制台启动时自动清理孤儿代理/预热隧道、回收**没有归属的 cloudflared 快速隧道**（父进程已退出、不在状态里、目标端口也不再监听才动手）并恢复池化通道；退出时回收预热池与终端会话。界面是每次请求现读的、后端是进程加载时的，版本错配时控制台会直接提示"这个功能要重启才生效"。
 
@@ -342,11 +347,7 @@ panweb license activate "PWV1.…"      # 离线签名密钥，不联网校验
 panweb license deactivate             # 换机前解除本机绑定
 ```
 
-- 首次运行开始 **14 天试用**；到期后仍可查看/停止已有发布，但不能新建发布或云端托管。
-- **1 年更新**落在 `panweb update`：窗口内可取回新 dmg，窗口过期后命令直接拒绝（`license_expired`），已装版本继续可用不受影响——买断的"永久使用"与"限时更新"是两件事。
-- 许可是 RSA PKCS#1 v1.5 + SHA-256 离线签名，与本机指纹绑定；不建账号、不上传设备信息。
-- **当前为工具版（开放使用）**：仓库默认不含公钥，此时 `mode=development`，不限制发布与云端托管，无需激活。发行构建由所有者生成密钥并把公钥放到 `assets/license_public_key.pem` 后启用试用/激活校验。
-- 卖家侧签发与构建流程：见 [docs/licensing.md](docs/licensing.md) 与 `tools/license_tool.py`。
+- 默认开放版不启用许可校验，也没有试用倒计时；商业发行变体的公钥、设备数、更新权益与离线局限见 [docs/licensing.md](docs/licensing.md)。
 - 本仓库以 **MIT** 许可开源，见 [LICENSE](LICENSE)；随包分发的 cloudflared、二维码库等第三方组件许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 开发与测试
@@ -359,15 +360,15 @@ make test                          # 等价于上面两步
 make dmg                           # macOS 安装包 → dist/panweb-<版本>-<架构>.dmg
 ```
 
-打 `v*` 标签会触发 [release workflow](.github/workflows/release.yml)：在 macOS 上跑测试、
-构建 dmg/pyz、生成 `SHA256SUMS` 并创建 GitHub Release。`panweb update` 下载后会
-按这份清单校验 SHA-256；清单缺失或摘要对不上时直接拒绝取回，不会下载、更不会打开升级包。
+打 `v*` 标签会触发 [release workflow](.github/workflows/release.yml)：在 Apple Silicon 与 Intel
+macOS runner 上分别跑测试、构建同架构自包含 DMG，另构建跨平台 pyz，汇总 `SHA256SUMS`
+后创建 GitHub Release。`panweb update` 下载后会按这份清单校验 SHA-256；清单缺失或摘要
+对不上时直接拒绝取回，不会下载、更不会打开升级包。
 
 - `tests/` 按主题平铺（不是按包分层）：路径/状态/访问/许可/管道单元测试、CLI 合约、代理分享页/PIN/过期、WebSocket 透传、上游兼容（转发头构造、凭据归一化与注入拒绝）、访客自检（结论判定/资源抽样/裸 TLS WebSocket/Host 取证修正）、隧道传输（QUIC 探测与 http2 回退）、真终端（假 Agent 跑在 PTY 里，验证 argv 白名单、尺寸传递、退出码、缓冲上限与 SSE 游标补发）、自愈与孤儿隧道回收（死隧道不进取用池、恢复未验证通过就不写状态）、诊断包（脱敏字段与"混进密钥就拒绝出包"的自审）、签名与公证（没配身份退回 ad-hoc、配了就先里后外）、更新（版本比较、按架构挑包、许可窗口拒绝、缺 SHA256SUMS 即拒绝、下载大小核对与摘要校验）、控制台安全、前端构建与模块体积约束、子进程代理集成（真实拉起 `_spawn_proxy` 后转发/分享页/口令/代填凭据）。
-- **发行构建的可控项**（都靠环境变量，缺省即安全退回）：`PANWEB_SIGN_IDENTITY`（Developer ID 身份，空则 ad-hoc）、`PANWEB_NOTARY_PROFILE` 或 `PANWEB_APPLE_KEY_ID`/`PANWEB_APPLE_ISSUER_ID`/`PANWEB_APPLE_P8`（公证凭据，缺则跳过公证）、`PANWEB_RELEASE_REPO`（更新来源仓库，默认 `pyf2818/panweb`）、`PANWEB_LICENSE_PUBKEY`（发行时注入公钥后许可校验才生效；未注入时默认拒绝发布，源码开发需显式 `PANWEB_LICENSE_OFF=1`）。
+- **发行构建的可控项**（都靠环境变量，缺省即安全退回）：`PANWEB_SIGN_IDENTITY`（Developer ID 身份，空则 ad-hoc）、`PANWEB_NOTARY_PROFILE` 或 `PANWEB_APPLE_KEY_ID`/`PANWEB_APPLE_ISSUER_ID`/`PANWEB_APPLE_P8`（公证凭据；一旦使用 Developer ID，缺凭据或公证失败会中止正式构建）、`PANWEB_RELEASE_REPO`（更新来源仓库，默认 `pyf2818/panweb`）、`PANWEB_LICENSE_PUBKEY`（发行时注入公钥后许可校验才生效；未注入时默认拒绝发布，源码开发需显式 `PANWEB_LICENSE_OFF=1`）。
 - 状态目录可用 `PANWEB_HOME` 隔离（测试与便携模式）；panweb 拉起的代理/控制台子进程会继承它。
-- CI：`.github/workflows/test.yml` 在 Python 3.9/3.11/3.12 上跑语法编译、223 项测试、前端产物一致性检查与 zipapp 构建；另设 macOS job 验证 App/dmg 打包与内置许可文件，ruff 只拦语法/未定义名这类真错误，覆盖率下限 50%（子进程测试不计入，当前实测约 55%）。
-- 第三方组件与许可证：见 `THIRD_PARTY_NOTICES.md`（cloudflared Apache-2.0、QR 库 MIT）。
-- 打包 macOS App：`panweb install-app`（复制包、UI、技能、第三方声明与可选许可公钥；
-  Python 仍用系统解释器）。
+- CI：`.github/workflows/test.yml` 在 Python 3.9/3.11/3.12 上跑语法编译、单元与 CLI 测试、前端产物一致性检查与 zipapp 构建；macOS job 用真实 standalone Python 验证 App/dmg、内置许可文件和极简 PATH 启动，ruff 只拦语法/未定义名这类真错误，覆盖率下限 50%（子进程测试不计入）。发布 workflow 在 Apple Silicon 与 Intel runner 上分别构建同架构 thin DMG。
+- 第三方组件与许可证：见 `THIRD_PARTY_NOTICES.md`（cloudflared Apache-2.0、CPython PSF、QR 库 MIT）。
+- 打包 macOS App：`panweb install-app --python-runtime <目录>` 复制包、UI、技能、第三方声明、可选许可公钥与固定 standalone Python；启动器只调用内置解释器。`make dmg` 会自动下载并校验 runtime，无需先手工准备。
 - 打包单文件分发：`python3 tools/build_zipapp.py` → `dist/panweb.pyz`（含 UI/技能/公钥，可独立运行）。

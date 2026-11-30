@@ -10,6 +10,7 @@ function notifyPanelClose() {
   const panel = notifyPanel();
   if (!panel || !panel.classList.contains("show")) return;
   panel.classList.remove("show");
+  document.getElementById("bell-btn").setAttribute("aria-expanded", "false");
   NOTIFY_ROWS = null;
   NOTIFY_PENDING_ID += 1;
 }
@@ -20,6 +21,8 @@ function toggleBell(e) {
   const open = !panel.classList.contains("show");
   if (!open) { notifyPanelClose(); return; }
   panel.classList.add("show");
+  document.getElementById("bell-btn").setAttribute("aria-expanded", "true");
+  document.querySelector("#bell-panel .ctab").focus({preventScroll: true});
   checkNotifs();
   loadNotifyPanel();
 }
@@ -73,7 +76,7 @@ function renderNotifyPanel() {
     const canJump = ev.entry_id && typeof findAsset === "function" && findAsset(ev.entry_id);
     return '<button type="button" class="bell-item' + unread + '" data-i="' + i + '" ' +
       'onclick="notifyGo(' + i + ')" ' +
-      (canJump ? 'aria-label="跳转到 ' + esc(ev.summary || "") + '"' : 'aria-disabled="true"') + ">" +
+      (canJump ? 'aria-label="跳转到 ' + esc(ev.summary || "") + '"' : " disabled") + ">" +
       '<span class="bell-text">' + esc(ev.summary || "") + "</span>" +
       '<span class="bell-kind">' + esc(notifyLabel(ev.type)) + (canJump ? "" : " · 已不存在") + "</span>" +
       '<span class="t">' + esc(notifyTime(ev.ts)) + "</span></button>";
@@ -94,3 +97,8 @@ function notifyGo(i) {
 }
 
 function notifyReload() { loadNotifyPanel(true); }
+document.addEventListener("click", e => {
+  const panel = notifyPanel();
+  if (panel.classList.contains("show") && !panel.contains(e.target) && e.target.id !== "bell-btn")
+    notifyPanelClose();
+});

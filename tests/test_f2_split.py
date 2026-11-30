@@ -27,11 +27,12 @@ class SignatureTests(unittest.TestCase):
         expected = {
             "core_publish": ("port", "name", "pin", "expires", "share",
                              "auto_check", "progress", "title", "desc",
-                             "folder"),
+                             "folder", "ack"),
             "core_pages": ("folder", "name", "pin", "expires", "auto_check",
                            "progress", "title", "desc"),
             "core_run": ("folder", "name", "share", "auto_check", "pin",
-                         "expires", "progress", "title", "desc", "script"),
+                         "expires", "progress", "title", "desc", "script",
+                         "ack"),
             "core_set_pin": ("entry_id", "pin", "actor"),
             "core_detect": ("folder",),
         }

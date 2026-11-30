@@ -26,7 +26,7 @@ AUTH_LABELS = {"bearer": "Bearer 令牌", "basic": "Basic 用户名/密码",
 
 # 逐跳头不能透传：连接由代理自己终结。
 DROP_HEADERS = frozenset(("host", "connection", "keep-alive", "proxy-connection",
-                          "transfer-encoding", "upgrade"))
+                          "transfer-encoding", "content-length", "trailer", "upgrade"))
 WS_KEEP = frozenset(("connection", "upgrade"))
 # 访客可以随手伪造这些头；代理必须丢掉入站值再写自己的，否则日志里的 IP
 # 和上游看到的来源都不可信，还会出现一个头里两份值的歧义。

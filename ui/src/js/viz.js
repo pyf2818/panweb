@@ -19,8 +19,10 @@ function fmtRemain(expiresAt) {
 function vizSubject() {
   const snap = typeof currentSnapshot === "function" ? currentSnapshot() : null;
   if (snap) return {snap: snap, detail: DETAIL_CACHE[snap.id]};
-  const a = currentAsset();
-  return a ? {a: a, detail: DETAIL_CACHE[a.id]} : null;
+  const found = findAsset(selectedAssetId);
+  return found && !found.snapshot
+    ? {a: found.a, hosted: !!found.hosted, detail: DETAIL_CACHE[found.a.id]}
+    : null;
 }
 
 function subjectUrl(subject) {
@@ -163,6 +165,7 @@ function clearDeployment() {
   document.getElementById("dep-share-row").classList.add("is-empty");
   document.getElementById("dep-stopped-row").hidden = true;
   document.getElementById("dep-stopped-note").hidden = true;
+  document.getElementById("dep-hosted-note").hidden = true;
   document.getElementById("dep-links").innerHTML =
     '<div class="rail-empty">还没有历史链接。</div>';
   const qr = document.getElementById("viz-qr");
@@ -181,6 +184,13 @@ function clearDeployment() {
 function resetActions() {
   const rep = document.getElementById("dep-republish-btn");
   rep.hidden = true;
+  document.getElementById("dep-host-actions").hidden = true;
+  document.getElementById("dep-local-actions").hidden = false;
+  document.getElementById("dep-pin-row").hidden = false;
+  ["dep-group-status", "dep-group-history", "dep-group-process"].forEach(id => {
+    document.getElementById(id).hidden = false;
+  });
+  document.getElementById("dep-share-row").hidden = false;
   ["dep-stop-btn", "dep-retry-btn", "dep-check-btn", "dep-pin-btn"].forEach(id => {
     const el = document.getElementById(id);
     el.disabled = false;
@@ -209,6 +219,31 @@ function renderVizEmpty(html) {
   clearDeployment();
 }
 
+function renderHosted(a) {
+  document.getElementById("viz-empty").hidden = true;
+  document.getElementById("viz-panel").hidden = false;
+  renderBase({a: a}, "云端托管", "hosted",
+    "GitHub Pages · " + (a.files || 0) + " 个文件 · 更新于 " + (a.updated || "未知"));
+  renderLinks({a: a});
+  renderHistoryLinks([]);
+  document.getElementById("dep-share-row").hidden = true;
+  ["dep-group-status", "dep-group-history", "dep-group-process"].forEach(id => {
+    document.getElementById(id).hidden = true;
+  });
+  document.getElementById("dep-host-actions").hidden = false;
+  document.getElementById("dep-local-actions").hidden = true;
+  document.getElementById("dep-pin-row").hidden = true;
+  document.getElementById("dep-host-redeploy-btn").disabled = operationBusy();
+  const note = document.getElementById("dep-hosted-note");
+  note.innerHTML = "<b>关机也能访问</b><div>仓库 " + esc(a.repo || "未知") +
+    " 为公开静态站点；重新部署会用本地保存的站点内容覆盖线上版本。</div>";
+  note.hidden = false;
+  document.getElementById("viz-visitors").innerHTML =
+    '<div class="rail-empty">云端托管由 GitHub Pages 提供访问统计。</div>';
+  document.getElementById("dep-visitors-note").textContent = "GitHub Pages";
+  VIZ_VISITS_ID = "";
+}
+
 function renderViz() {
   resetActions();
   const found = findAsset(selectedAssetId);
@@ -218,7 +253,7 @@ function renderViz() {
     return;
   }
   if (found.hosted) {
-    renderVizEmpty("<b>云端托管</b><p>这个资产不在这台电脑上运行，没有本机代理 / 隧道 / 源应用节点。</p>");
+    renderHosted(found.a);
     return;
   }
   if (found.snapshot) {
@@ -228,6 +263,8 @@ function renderViz() {
   const a = found.a;
   document.getElementById("viz-empty").hidden = true;
   document.getElementById("viz-panel").hidden = false;
+  document.getElementById("dep-stopped-note").hidden = true;
+  document.getElementById("dep-hosted-note").hidden = true;
   const expired = a.expires_at && a.expires_at < Date.now() / 1000;
   renderBase({a: a, detail: DETAIL_CACHE[a.id]},
     expired ? "已到期" : (a.alive ? "在线" : "已停止"),
@@ -250,6 +287,12 @@ function renderViz() {
 function currentAsset() {
   const found = findAsset(selectedAssetId);
   return found && !found.hosted && !found.snapshot ? found.a : null;
+}
+
+function vizRedeployHost() {
+  const found = findAsset(selectedAssetId);
+  if (!found || !found.hosted) return;
+  redeployHost(found.a.name);
 }
 
 function vizStop() {
@@ -336,57 +379,6 @@ async function vizSetPin() {
     setCommandBusy(false);
   }
 }
-
-function openQrZoom() {
-  const subject = vizSubject();
-  if (!subject) return;
-  const target = subjectShare(subject) || subjectUrl(subject);
-  if (!target || !window.qrcode) return;
-  const holder = document.getElementById("qr-zoom");
-  holder.innerHTML = qrSvg(target, 8, 4);
-  document.getElementById("qr-target-url").textContent = target;
-  document.getElementById("qr-overlay").classList.add("show");
-}
-
-function closeQrZoom() {
-  document.getElementById("qr-overlay").classList.remove("show");
-}
-
-function downloadVizQr() {
-  const subject = vizSubject();
-  if (!subject) return;
-  const target = subjectShare(subject) || subjectUrl(subject);
-  if (!target || !window.qrcode) return toast("还没有可下载的二维码", false);
-  const q = qrcode(0, "M");
-  q.addData(target);
-  q.make();
-  const cell = 8, margin = 3, count = q.getModuleCount();
-  const size = (count + margin * 2) * cell;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = "#000";
-  for (let r = 0; r < count; r++) {
-    for (let c = 0; c < count; c++) {
-      if (q.isDark(r, c)) ctx.fillRect((c + margin) * cell, (r + margin) * cell, cell, cell);
-    }
-  }
-  canvas.toBlob(blob => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    const id = (subject.a && subject.a.id) || (subject.snap && subject.snap.id) || "app";
-    link.download = "panweb-qr-" + id + ".png";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1500);
-  }, "image/png");
-}
-
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") closeQrZoom();
-});
 
 // 页面不可见时不再让装饰动效耗电；低性能设备直接静态化
 document.addEventListener("visibilitychange", () => {

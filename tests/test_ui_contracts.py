@@ -89,7 +89,7 @@ class StageContractTests(unittest.TestCase):
         css = ui("styles", "console.css")
         self.assertIn("position: sticky", css)
         self.assertIn("top: 0", css)
-        self.assertIn("@media (max-width: 900px)", css)
+        self.assertIn("@media (max-width: 900px)", ui("styles", "responsive.css"))
         self.assertNotIn("chat-log", pages)
         self.assertNotIn("cmd-input", pages)
         self.assertNotIn("cmd-form", pages)
@@ -127,7 +127,7 @@ class StageContractTests(unittest.TestCase):
             self.assertIn("function %s" % fn, ui("js", "stage.js") + ui("js", "preview.js") +
                           ui("js", "viz.js") + ui("js", "publish.js") +
                           ui("js", "lastpub.js") + ui("js", "workbench.js") +
-                          ui("js", "commands.js"))
+                          ui("js", "viz_qr.js") + ui("js", "commands.js"))
 
     def test_quickbar_calls_existing_apis(self):
         stage = ui("js", "stage.js")
@@ -138,10 +138,37 @@ class StageContractTests(unittest.TestCase):
         cmd = ui("js", "commands.js")
         self.assertIn('api("/api/stop", {target})', cmd)
         self.assertIn('api("/api/check", {id})', cmd)
-        pub = ui("js", "publish.js")
+        pub = ui("js", "publish.js") + ui("js", "publish_form.js")
         self.assertIn("function doPublish", pub)
         for endpoint in ('"/api/publish"', '"/api/pages"', '"/api/run"'):
             self.assertIn(endpoint, pub)
+
+
+class PublishTaskContractTests(unittest.TestCase):
+    def test_task_survives_leaving_form_and_blocks_duplicate_submission(self):
+        pub = ui("js", "publish.js")
+        stage = ui("js", "stage.js")
+        pages = ui("partials", "pages.html")
+        self.assertIn('id="pub-taskbar"', pages)
+        self.assertIn('id="pub-taskbar-action"', pages)
+        self.assertIn("返回（后台继续）", pub)
+        self.assertIn("request_id: task.requestId", pub)
+        self.assertIn("function retryPubTask", pub)
+        self.assertIn("function startPublishJob", pub)
+        self.assertNotIn("setInterval", pub)
+        self.assertNotIn("clearInterval", pub)
+        self.assertNotIn("pubPoll", stage)
+        self.assertIn("!pubTaskBusy()", stage)
+        self.assertIn("operationBusy", ui("js", "commands.js"))
+        for endpoint in ('"/api/host"', '"/api/host-upload"'):
+            self.assertIn(endpoint, ui("js", "publish_form.js"))
+        self.assertIn('"/api/host-redeploy"', ui("js", "core.js"))
+
+    def test_built_bundle_contains_task_bar(self):
+        built = read(BUILT)
+        self.assertIn('id="pub-taskbar"', built)
+        self.assertIn("function retryPubTask", built)
+        self.assertIn("function startPublishJob", built)
 
 
 class PreviewSecurityContractTests(unittest.TestCase):
@@ -216,7 +243,7 @@ class EmptyStateAccessibilityTests(unittest.TestCase):
         self.assertIn("e.metaKey || e.ctrlKey", ws)
         self.assertIn('page.classList.contains("show")', ws)
         self.assertIn('document.querySelector("#stage-quickbar .quick-btn:not([disabled])")', ws)
-        self.assertIn('document.querySelectorAll(".overlay.show")', ws)
+        self.assertIn("closeTopLayer", ui("js", "a11y.js"))
         self.assertIn("notifyPanelClose", ws)
 
 
@@ -234,7 +261,8 @@ class StoppedSnapshotContractTests(unittest.TestCase):
         self.assertIn("用同样配置重新发布", ui("index.html"))
         self.assertNotIn("body.expires", lp)
         self.assertNotIn("body.share", lp)
-        self.assertIn("pollJob", lp)
+        self.assertIn("startPublishJob", lp)
+        self.assertNotIn("pollJob", lp)
         wb = ui("js", "workbench.js")
         self.assertIn("STATE.last_deployments", wb)
 

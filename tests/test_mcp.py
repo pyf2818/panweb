@@ -11,11 +11,11 @@ from panweb.errors import PanwebError
 
 PUBLISH_SCHEMAS = {
     "publish_port": {"port", "folder", "name", "pin", "expires", "share",
-                     "title", "desc", "wait"},
+                     "title", "desc", "ack_risk", "wait"},
     "publish_pages": {"folder", "name", "pin", "expires", "title", "desc",
                       "wait"},
     "run_project": {"folder", "script", "name", "pin", "expires", "share",
-                    "title", "desc", "wait"},
+                    "title", "desc", "ack_risk", "wait"},
 }
 RECEIPT_KEYS = {"ok", "job_id", "state", "id", "url", "share_url",
                 "expires_at", "check", "error"}
@@ -34,6 +34,8 @@ class McpBase(unittest.TestCase):
         with jobs._LOCK:
             jobs._JOBS.clear()
             jobs._FLIGHT.clear()
+            jobs._REQUEST_JOBS.clear()
+            jobs._SNAPSHOTS.clear()
 
     def wait_done(self, job_id, timeout=3.0):
         deadline = time.time() + timeout

@@ -88,13 +88,12 @@ function openStageCreate() {
 }
 
 function stageResetToPreview() {
-  if (stageMode === "create") stageMode = "preview";
+  if (stageMode === "create" && !pubTaskBusy()) stageMode = "preview";
 }
 
 function stageBack() {
-  if (pubPoll) { clearInterval(pubPoll); pubPoll = null; }
   stageMode = "preview";
-  resetPubFeedback();
+  if (!pubTask || !pubTaskBusy()) resetPubFeedback();
   renderStage();
 }
 

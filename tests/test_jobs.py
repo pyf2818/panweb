@@ -4,7 +4,8 @@ import time
 import unittest
 from unittest import mock
 
-from helpers import temp_home  # noqa: F401  顺带把 src/ 放进 sys.path
+from helpers import temp_home
+
 from panweb import jobs
 from panweb.errors import PanwebError
 
@@ -21,6 +22,8 @@ class JobTests(unittest.TestCase):
         with jobs._LOCK:
             jobs._JOBS.clear()
             jobs._FLIGHT.clear()
+            jobs._REQUEST_JOBS.clear()
+            jobs._SNAPSHOTS.clear()
 
     def _wait(self, job_id, timeout=2.0):
         deadline = time.time() + timeout
@@ -100,7 +103,9 @@ class JobTests(unittest.TestCase):
                 ids.append(jobs.start("quick", lambda p: True, key=str(i)))
                 self._wait(ids[-1])
         self.assertEqual(len(jobs._JOBS), 2)
-        self.assertIsNone(jobs.get(ids[0]))
+        evicted = jobs.get(ids[0])
+        self.assertIsNone(evicted and jobs._JOBS.get(ids[0]))
+        self.assertTrue(evicted["done"], "淘汰的终态任务仍要保留结果快照")
         self.assertIsNotNone(jobs.get(ids[-1]))
 
     def test_same_kind_target_is_single_flight(self):
@@ -124,6 +129,72 @@ class JobTests(unittest.TestCase):
         retry = jobs.start("publish", lambda p: True, key=3000)
         self.assertNotEqual(retry, first, "终态后重试应创建新任务")
         self._wait(retry)
+    def test_request_id_is_idempotent_after_completion(self):
+        calls = []
+
+        def work(progress):
+            calls.append(1)
+            return {"ok": True}
+
+        first = jobs.start("publish", work, key=3000, request_id="request-one")
+        self._wait(first)
+        again = jobs.start("publish", work, key=3000, request_id="request-one")
+        self.assertEqual(first, again)
+        self.assertEqual(len(calls), 1)
+
+    def test_different_request_ids_reuse_running_target_and_stay_idempotent(self):
+        gate = threading.Event()
+        calls = []
+
+        def work(progress):
+            calls.append(1)
+            gate.wait(2)
+            return True
+
+        first = jobs.start("publish", work, key="/tmp/app", request_id="request-one")
+        second = jobs.start("publish", work, key="/tmp/app", request_id="request-two")
+        self.assertEqual(first, second)
+        gate.set()
+        self._wait(first)
+        retry = jobs.start("publish", work, key="/tmp/app", request_id="request-two")
+        self.assertEqual(first, retry)
+        self.assertEqual(len(calls), 1)
+
+    def test_request_id_survives_job_eviction(self):
+        calls = []
+
+        def work(progress):
+            calls.append(1)
+            return {"ok": True}
+
+        with mock.patch.object(jobs, "MAX_JOBS", 1):
+            first = jobs.start("publish", work, request_id="request-evicted")
+            self._wait(first)
+            jobs.start("publish", lambda p: True, key="other")
+            self.assertNotIn(first, jobs._JOBS)
+            again = jobs.start("publish", work, request_id="request-evicted")
+            self.assertEqual(first, again)
+            self.assertEqual(self._wait(again)["result"], {"ok": True})
+        self.assertEqual(len(calls), 1)
+
+    def test_expired_request_id_starts_new_job(self):
+        first = jobs.start("publish", lambda p: True, request_id="request-old")
+        self._wait(first)
+        with jobs._LOCK:
+            job_id, _ = jobs._REQUEST_JOBS[("publish", "request-old")]
+            jobs._REQUEST_JOBS[("publish", "request-old")] = (
+                job_id, time.monotonic() - jobs.REQUEST_TTL - 1)
+        second = jobs.start("publish", lambda p: True, request_id="request-old")
+        self.assertNotEqual(first, second)
+        self._wait(second)
+
+    def test_wall_clock_jump_does_not_expire_request_id(self):
+        first = jobs.start("publish", lambda p: True, request_id="clock-stable")
+        self._wait(first)
+        with mock.patch.object(jobs.time, "time", return_value=time.time() + 3600):
+            again = jobs.start("publish", lambda p: True,
+                               request_id="clock-stable")
+        self.assertEqual(first, again)
 
 
 if __name__ == "__main__":

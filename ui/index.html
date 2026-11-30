@@ -2601,6 +2601,9 @@ var qrcode = function() {
     display: flex;
   }
   ::selection { background: var(--accent-soft); }
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 3px;
+  }
 
   /* ================= 拖拽手柄（三栏伸缩） ================= */
   :root { --side-w: 212px; --rail-w: 322px; }
@@ -2770,6 +2773,7 @@ var qrcode = function() {
   .ag-btn.rm:hover { color: var(--danger); border-color: var(--danger); }
   .ag-btn:disabled { opacity: .45; cursor: not-allowed; }
   .say {
+    display: block; width: 100%; text-align: left; font: inherit;
     font-size: 12px; color: var(--muted); background: var(--soft-bg); border: 1px dashed var(--border);
     border-radius: 9px; padding: 8px 11px; margin-top: 7px; cursor: pointer; transition: all .2s;
     line-height: 1.6;
@@ -2923,8 +2927,9 @@ var qrcode = function() {
 
 /* ================= 三栏深空工作台：布局与组件 ================= */
 :root {
-  --rail-w: 300px;
-  --viz-w: 324px;
+  /* 侧栏随窗口收缩，把宽度让给中栏操作区；大屏仍保持上限不拉伸 */
+  --rail-w: clamp(236px, 18vw, 300px);
+  --viz-w: clamp(276px, 21.5vw, 324px);
   --console-pad: 18px;
 }
 
@@ -3037,7 +3042,7 @@ body {
 .rail .env-license { margin-top: 6px; }
 
 /* ---------- 中栏：导航 + 常驻三栏 ---------- */
-.main { flex: 1; min-width: 0; max-width: none; padding: 0 22px 40px; }
+.main { flex: 1; min-width: 0; max-width: none; padding: 0 18px 40px; }
 .topbar {
   position: sticky; top: 0; z-index: 30;
   display: flex; flex-direction: column; align-items: stretch; gap: 10px;
@@ -3066,6 +3071,21 @@ body {
 .topbar-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-sub .warn-text { color: var(--danger); }
 .topbar-actions { display: flex; gap: 7px; align-items: center; flex-shrink: 0; flex-wrap: wrap; }
+.pub-taskbar {
+  display: flex; align-items: center; gap: 9px; position: relative; z-index: 29;
+  flex: 0 0 auto;
+  margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--accent);
+  border-radius: 10px; background: var(--accent-soft); color: var(--accent-deep);
+  font-size: 12.5px; line-height: 1.5;
+}
+.pub-taskbar[hidden] { display: none; }
+.pub-taskbar #pub-taskbar-text { flex: 1; min-width: 0; }
+.pub-taskbar[data-state="failed"],
+.pub-taskbar[data-state="lost"] { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.pub-taskbar[data-state="succeeded"] { border-color: var(--online); }
+.pub-taskbar[data-state="succeeded"] .pp-dot,
+.pub-taskbar[data-state="failed"] .pp-dot,
+.pub-taskbar[data-state="lost"] .pp-dot { animation: none; }
 .drawer-btn { display: none; }
 .theme-btn { font-family: var(--mono); font-size: 11.5px; gap: 6px; }
 .theme-btn svg { width: 15px; height: 15px; color: var(--accent); }
@@ -3077,6 +3097,16 @@ body {
   height: calc(100vh - 214px);
   border: 1px solid var(--border); border-radius: 14px;
   background: var(--conv-bg); overflow: hidden;
+}
+
+/* 桌面端：中栏卡片铺满剩余高度，不再依赖“顶部导航 + 内边距”的魔法数字，
+   预览或空态都不会在下方留下空白。移动端仍走单栏抽屉布局。 */
+@media (min-width: 901px) {
+  body[data-page="apps"] .main { height: 100dvh; display: flex; flex-direction: column; padding-bottom: 12px; }
+  body[data-page="apps"] .topbar { flex: 0 0 auto; }
+  body[data-page="apps"] #page-apps { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body[data-page="apps"] .workbench { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body[data-page="apps"] .stage { flex: 1; min-height: 0; height: auto; }
 }
 .stage-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -3117,7 +3147,7 @@ body {
 }
 
 .pv-frame { flex: 1; min-height: 0; border-radius: 10px; overflow: hidden; background: var(--field-bg); }
-.pv-frame iframe { width: 100%; height: 100%; min-height: 360px; border: 0; display: block; background: #fff; }
+.pv-frame iframe { width: 100%; height: 100%; min-height: 0; border: 0; display: block; background: #fff; }
 .pv-loading {
   margin: auto; display: flex; align-items: center; gap: 10px;
   color: var(--muted); font-family: var(--mono); font-size: 12px;
@@ -3260,18 +3290,18 @@ body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
   .rail {
     position: fixed; left: 0; top: 0; bottom: 0; height: 100vh;
     width: min(86vw, 340px); flex-basis: auto; transform: translateX(-102%);
-    transition: transform .28s ease; z-index: 70; box-shadow: var(--drawer-shadow);
+    visibility: hidden; transition: transform .28s ease, visibility 0s .28s; z-index: 70; box-shadow: var(--drawer-shadow);
   }
-  body.rail-open .rail { transform: translateX(0); }
+  body.rail-open .rail { transform: translateX(0); visibility: visible; transition-delay: 0s; }
   .rail .drawer-x { display: block; }
   .viz {
     position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 68vh;
     width: auto; flex-basis: auto; transform: translateY(104%);
-    transition: transform .28s ease; z-index: 70; border-left: 0;
+    visibility: hidden; transition: transform .28s ease, visibility 0s .28s; z-index: 70; border-left: 0;
     border-top: 1px solid var(--accent); border-radius: 16px 16px 0 0;
     box-shadow: var(--sheet-shadow);
   }
-  body.viz-open .viz { transform: translateY(0); }
+  body.viz-open .viz { transform: translateY(0); visibility: visible; transition-delay: 0s; }
   .viz .drawer-x { display: block; }
   .drag-h { display: none; }
   .main { padding: 10px 12px 84px; }
@@ -3279,6 +3309,9 @@ body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
   .topbar-actions { flex-shrink: 1; gap: 6px; }
   .topbar-actions .drawer-btn { display: inline-flex; min-height: 48px; }
   .topbar-actions .btn { min-height: 48px; }
+  .pub-taskbar { flex-wrap: wrap; }
+  .pub-taskbar #pub-taskbar-text { flex: 1 1 100%; }
+  .pub-taskbar .btn { min-height: 48px; justify-content: center; }
   .theme-label { display: none; }
   .theme-btn, .bell-btn { justify-content: center; min-width: 48px; padding-left: 8px; padding-right: 8px; }
   .bell-label { display: none; }
@@ -3298,7 +3331,11 @@ body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
   .stage .field input, .stage .field select, #in-files { font-size: 16px; min-height: 44px; }
   .asset-item, .rail-search, .rail-mini { min-height: 48px; }
   .rail-search input { font-size: 16px; }
-  .viz .btn { min-height: 48px; }
+  .viz .btn, .viz .dep-link .btn, .viz .dep-cp { min-height: 48px; }
+  .viz .drawer-x { width: 48px; height: 48px; }
+  .rail .drawer-x { width: 48px; height: 48px; }
+  .dep-pin-row input { min-height: 48px; font-size: 16px; }
+  .dep-group-btn { min-height: 48px; }
 }
 
 /* ---------- 右栏：部署详情 ---------- */
@@ -3330,6 +3367,11 @@ body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
   background: var(--node-bg); font-size: 10px; color: var(--muted); line-height: 1.6;
 }
 .dep-stopped-note b { color: var(--expired); font-size: 10.5px; }
+.dep-hosted-note {
+  border: 1px solid var(--gold); border-radius: 9px; padding: 7px 9px;
+  background: var(--gold-soft); font-size: 10px; color: var(--muted); line-height: 1.6;
+}
+.dep-hosted-note b { color: var(--gold); font-size: 10.5px; }
 .dep-actions {
   position: sticky; bottom: -1px; z-index: 6; margin-top: auto;
   padding: 9px 0 2px; background: var(--viz-bg); backdrop-filter: blur(10px);
@@ -3360,7 +3402,7 @@ body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
 .dep-link .btn { min-height: 22px; padding: 1px 7px; font-size: 9.5px; }
 .dep-qr-wrap { display: flex; gap: 12px; align-items: flex-start; }
 .dep-qr {
-  width: 96px; height: 96px; flex: none; padding: 5px; cursor: zoom-in;
+  width: 96px; height: 96px; flex: none; padding: 5px; cursor: zoom-in; color: inherit;
   border: 1px solid var(--border); border-radius: 10px; background: #fff;
 }
 .dep-qr svg { width: 100%; height: 100%; display: block; }
@@ -3487,8 +3529,14 @@ body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
 @media (max-width: 900px) {
   .guide-card { margin: 10px 12px 0; padding: 12px; }
   .rail-filters { padding-bottom: 6px; }
-  .rail-filter { min-height: 30px; font-size: 10px; }
+  .rail-filter { min-height: 48px; font-size: 10px; }
   .dep-actions { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .btn, .ctab, .fk-chip, .fk-row, .ag-btn, .say, .tm-pill, .tm-tab,
+  .tm-chip, .rail-collapse, .rail-mini, .drawer-close, .drawer-x,
+  .dep-cp, .dep-group-btn, .dep-act-row .btn, .dep-qr-actions .btn,
+  .dep-link .btn, .rail-empty-actions .btn { min-height: 48px; }
+  .dep-pin-row input, .tm-bar input { min-height: 48px; font-size: 16px; }
+  .d-field input, .d-field select, .field-inline input { font-size: 16px; }
 }
 
 /* ---------- 终端页：伪终端画面（xterm.js 渲染，控制台只搬字节） ---------- */
@@ -3620,7 +3668,8 @@ body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
     background: transparent; color: var(--ink); box-sizing: border-box; font-family: var(--sans);
   }
   #kz-list { max-height: 320px; overflow-y: auto; border-top: 1px solid var(--border); }
-  .kz-item { padding: 11px 20px; font-size: 13.5px; cursor: pointer; display: flex; gap: 10px; align-items: center; }
+  .kz-item { width: 100%; padding: 11px 20px; font-size: 13.5px; cursor: pointer; display: flex; gap: 10px; align-items: center;
+  text-align: left; border: 0; background: none; color: inherit; font-family: var(--sans); }
   .kz-item.sel, .kz-item:hover { background: var(--accent-soft); color: var(--accent-deep); }
   .kz-item .k { color: var(--faint); font-size: 11px; margin-left: auto; }
   .share-actions { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
@@ -3667,9 +3716,9 @@ body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
   .detect-line.err { background: var(--danger-soft); color: var(--danger); }
   .cand-list { display: flex; flex-direction: column; gap: 7px; max-height: 200px; overflow-y: auto; margin-bottom: 14px; }
   .cand {
-    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px;
     border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: all .15s;
-    font-size: 13px;
+    font: inherit; font-size: 13px; text-align: left; background: transparent; color: var(--ink);
   }
   .cand:hover { border-color: var(--faint); }
   .cand.sel { border-color: var(--accent); background: var(--accent-soft); }
@@ -3876,7 +3925,15 @@ body.rail-open #rail-backdrop, body.viz-open #viz-backdrop { display: block; }
   box-shadow: var(--shadow-lift);
 }
 
+@media (pointer: coarse) {
+  .btn, .ctab, .fk-chip, .fk-row, .ag-btn, .say, .tm-pill, .tm-tab,
+  .tm-chip, .dep-cp, .dep-group-btn, .dep-act-row .btn,
+  .dep-qr-actions .btn, .dep-link .btn { min-height: 44px; }
+}
+
 @media (max-width: 640px) {
+  .tabs { overflow-x: auto; }
+  .tab { min-height: 48px; }
   .smart-note, .pub-progress, .pub-error { font-size: 12px; padding: 10px 11px; }
   .pe-actions .btn { flex: 1 1 auto; justify-content: center; }
   #pub-overlay .modal-foot .btn { flex: 1; justify-content: center; }
@@ -4401,12 +4458,13 @@ body[data-page="system"] .main { padding-bottom: 48px; }
           <span class="theme-label" id="theme-label">跟随系统</span>
         </button>
         <span class="pill" id="env-pill"><b>检查中…</b></span>
-        <button class="btn bell-btn" id="bell-btn" onclick="toggleBell(event)" title="通知" aria-label="通知">
+        <button class="btn bell-btn" id="bell-btn" type="button" onclick="toggleBell(event)"
+          title="通知" aria-label="通知" aria-expanded="false" aria-controls="bell-panel">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
           <span class="bell-label">通知</span>
           <span id="bell-badge">0</span>
         </button>
-        <div class="bell-panel" id="bell-panel">
+        <div class="bell-panel" id="bell-panel" role="region" aria-label="通知列表">
           <div class="bell-head"><b>通知</b>
             <span style="display:flex;gap:8px;align-items:center">
               <button class="ctab" onclick="notifyReload()" aria-label="刷新通知">刷新</button>
@@ -4431,6 +4489,13 @@ body[data-page="system"] .main { padding-bottom: 48px; }
   <div class="license-banner" id="license-banner" style="display:none">
     <div><b id="license-banner-title">试用已结束</b><span id="license-banner-text"></span></div>
     <button class="btn btn-sm btn-primary" onclick="openLicense()">激活买断版</button>
+  </div>
+
+  <div class="pub-taskbar" id="pub-taskbar" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span class="pp-dot" aria-hidden="true"></span>
+    <span id="pub-taskbar-text">正在发布…</span>
+    <button class="btn btn-sm" id="pub-taskbar-action" onclick="showPublishTask()">查看进度</button>
+    <button class="btn btn-sm ghost" id="pub-taskbar-close" onclick="dismissPubTask()" aria-label="关闭任务提示">关闭</button>
   </div>
 
   <!-- ======= 页面：三栏工作台（预览 / 新建 / 快捷指令） ======= -->
@@ -4470,26 +4535,26 @@ body[data-page="system"] .main { padding-bottom: 48px; }
           </div>
           <div class="stage-preview" id="stage-preview" hidden></div>
           <div class="stage-create" id="stage-create" hidden>
-            <div class="tabs">
-              <button class="tab active" id="tab-port" onclick="switchTab('port')">发布端口</button>
-              <button class="tab" id="tab-pages" onclick="switchTab('pages')">发布文件夹</button>
-              <button class="tab" id="tab-project" onclick="switchTab('project')">启动项目</button>
-              <button class="tab" id="tab-cloud" onclick="switchTab('cloud')">云端托管</button>
+            <div class="tabs" role="tablist" aria-label="发布方式">
+              <button type="button" class="tab active" id="tab-port" role="tab" aria-selected="true" aria-controls="pane-port" onclick="switchTab('port')">发布端口</button>
+              <button type="button" class="tab" id="tab-pages" role="tab" aria-selected="false" aria-controls="pane-pages" tabindex="-1" onclick="switchTab('pages')">发布文件夹</button>
+              <button type="button" class="tab" id="tab-project" role="tab" aria-selected="false" aria-controls="pane-project" tabindex="-1" onclick="switchTab('project')">启动项目</button>
+              <button type="button" class="tab" id="tab-cloud" role="tab" aria-selected="false" aria-controls="pane-cloud" tabindex="-1" onclick="switchTab('cloud')">云端托管</button>
             </div>
 
             <div class="smart-note" id="pub-smart" hidden></div>
 
-            <div id="pane-port">
-              <div class="field"><label>本机正在运行的应用</label>
-                <div class="cand-list" id="cand-list"><div class="feed-empty">扫描中…</div></div>
+            <div id="pane-port" role="tabpanel" aria-labelledby="tab-port">
+              <div class="field"><label id="cand-label">本机正在运行的应用</label>
+                <div class="cand-list" id="cand-list" role="group" aria-labelledby="cand-label"><div class="feed-empty">扫描中…</div></div>
               </div>
-              <div class="field"><label>或手动输入端口</label>
+              <div class="field"><label for="in-port">或手动输入端口</label>
                 <input type="number" id="in-port" placeholder="例如 3000" min="1" max="65535">
               </div>
             </div>
 
-            <div id="pane-pages" style="display:none">
-              <div class="field"><label>文件夹路径（将作为只读网页发布）</label>
+            <div id="pane-pages" role="tabpanel" aria-labelledby="tab-pages" style="display:none">
+              <div class="field"><label for="in-folder">文件夹路径（将作为只读网页发布）</label>
                 <div class="field-inline">
                   <input type="text" id="in-folder" placeholder="例如 项目 dist 或 Documents/周报">
                   <button class="btn" onclick="openFolderPicker('in-folder')">选择…</button>
@@ -4497,15 +4562,15 @@ body[data-page="system"] .main { padding-bottom: 48px; }
               </div>
             </div>
 
-            <div id="pane-cloud" style="display:none">
+            <div id="pane-cloud" role="tabpanel" aria-labelledby="tab-cloud" style="display:none">
               <div class="public-note" style="background:var(--accent-soft);color:var(--accent-deep)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 17.6A5 5 0 0018 8h-1.3A8 8 0 104 15.2"/></svg>
                 <span>🌐 上传到 GitHub Pages（免费、网址固定）—— <b>电脑关机也能访问</b>。仓库公开，勿传敏感内容；需要 GitHub 登录（一次）。</span>
               </div>
-              <div class="field"><label>选择文件（HTML / Markdown / Excel，自动转换，可多选）</label>
+              <div class="field"><label for="in-files">选择文件（HTML / Markdown / Excel，自动转换，可多选）</label>
                 <input type="file" id="in-files" multiple style="font-size:12.5px">
               </div>
-              <div class="field"><label>或本地文件夹 / 单文件路径（整站上传）</label>
+              <div class="field"><label for="in-cloudfolder">或本地文件夹 / 单文件路径（整站上传）</label>
                 <div class="field-inline">
                   <input type="text" id="in-cloudfolder" placeholder="例如 项目 dist">
                   <button class="btn" onclick="openFolderPicker('in-cloudfolder')">选择…</button>
@@ -4513,8 +4578,8 @@ body[data-page="system"] .main { padding-bottom: 48px; }
               </div>
             </div>
 
-            <div id="pane-project" style="display:none">
-              <div class="field"><label>项目文件夹（panweb 自动识别并启动）</label>
+            <div id="pane-project" role="tabpanel" aria-labelledby="tab-project" style="display:none">
+              <div class="field"><label for="in-project">项目文件夹（panweb 自动识别并启动）</label>
                 <div class="field-inline">
                   <input type="text" id="in-project" placeholder="例如 我的项目">
                   <button class="btn" onclick="openFolderPicker('in-project')">选择…</button>
@@ -4524,16 +4589,16 @@ body[data-page="system"] .main { padding-bottom: 48px; }
               <div class="detect-line" id="detect-line"></div>
             </div>
 
-            <div class="field"><label>应用名称（可选）</label>
+            <div class="field"><label for="in-name">应用名称（可选）</label>
               <input type="text" id="in-name" placeholder="例如 周报页面、演示版">
             </div>
-            <div class="field" id="title-field"><label>分享页标题（可选，最多 80 字）</label>
+            <div class="field" id="title-field"><label for="in-title">分享页标题（可选，最多 80 字）</label>
               <input type="text" id="in-title" maxlength="80" placeholder="默认使用应用名称">
             </div>
-            <div class="field" id="desc-field"><label>分享页说明（可选，最多 300 字）</label>
+            <div class="field" id="desc-field"><label for="in-desc">分享页说明（可选，最多 300 字）</label>
               <input type="text" id="in-desc" maxlength="300" placeholder="默认使用内置说明">
             </div>
-            <div class="field" id="pin-field"><label>访问口令（可选，打开网址需先输入）</label>
+            <div class="field" id="pin-field"><label for="in-pin">访问口令（可选，打开网址需先输入）</label>
               <input type="text" id="in-pin" placeholder="留空则公开访问；例如 8668" maxlength="32" autocomplete="off">
             </div>
             <div class="check-line" id="share-line" style="display:flex">
@@ -4541,7 +4606,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
               <label for="in-share" style="margin:0;cursor:pointer">生成分享页 + 访问统计（推荐）</label>
             </div>
             <div class="d-hint" id="share-hint" style="margin:-4px 0 10px">分享链接会先展示应用名、说明、有效期和口令入口；取消勾选则直连发布（更快，但无统计）。</div>
-            <div class="field"><label>有效期（到期自动收回，防忘记关）</label>
+            <div class="field"><label for="in-exp">有效期（到期自动收回，防忘记关）</label>
               <select id="in-exp">
                 <option value="">永久有效</option>
                 <option value="1h">1 小时</option>
@@ -4555,11 +4620,11 @@ body[data-page="system"] .main { padding-bottom: 48px; }
             </div>
             <div class="pub-error" id="pub-error" hidden></div>
             <div class="pub-progress" id="pub-progress" hidden>
-              <div class="pp-head"><span class="pp-dot"></span><span id="pub-step">准备中…</span></div>
+              <div class="pp-head"><span class="pp-dot" aria-hidden="true"></span><span id="pub-step">准备中…</span></div>
               <ol class="pp-steps" id="pub-steps"></ol>
             </div>
             <div class="stage-foot">
-              <button class="btn" onclick="stageBack()">取消</button>
+              <button class="btn" id="pub-cancel" onclick="stageBack()">取消</button>
               <button class="btn btn-primary" id="pub-btn" onclick="doPublish()">发布</button>
             </div>
           </div>
@@ -4608,9 +4673,9 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     <div class="card section-card">
       <div class="sc-title">连接后可以这样对它说</div>
       <div class="sc-sub">你的 Agent 会直接完成发布；公开访问前它都会先跟你确认风险。</div>
-      <div class="say" onclick="copyText('把 3000 端口发出去，让我手机上能打开')">「把 3000 端口发出去，让我手机上能打开」</div>
-      <div class="say" onclick="copyText('帮我启动这个项目并发到公网：/path/to/project')">「帮我启动这个项目并发到公网：&lt;路径&gt;」</div>
-      <div class="say" onclick="copyText('把这个页面发给所有人看，记得先加个访问口令')">「把这个页面发给所有人看，记得先加个访问口令」</div>
+      <button type="button" class="say" onclick="copyText('把 3000 端口发出去，让我手机上能打开')">「把 3000 端口发出去，让我手机上能打开」</button>
+      <button type="button" class="say" onclick="copyText('帮我启动这个项目并发到公网：/path/to/project')">「帮我启动这个项目并发到公网：&lt;路径&gt;」</button>
+      <button type="button" class="say" onclick="copyText('把这个页面发给所有人看，记得先加个访问口令')">「把这个页面发给所有人看，记得先加个访问口令」</button>
     </div>
   </section>
 
@@ -4619,6 +4684,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     <div class="card tm-card">
       <div class="tm-bar">
         <div class="tm-agents" id="tm-agents"><div class="feed-empty">检测本机 Agent…</div></div>
+        <label class="sr-only" for="tm-cwd">终端工作目录</label>
         <input id="tm-cwd" placeholder="工作目录（默认主目录）" autocomplete="off" spellcheck="false">
         <button class="btn btn-sm ghost" onclick="openFolderPicker('tm-cwd')">选择…</button>
         <button class="btn btn-sm btn-primary" id="tm-open" onclick="tmOpenTerm()">开终端</button>
@@ -4707,6 +4773,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
       <div class="sc-title">关机后还能访问吗？</div>
       <div class="sc-sub" style="margin-bottom:10px">取决于应用类型：<b>动态应用</b>（Node 服务等）跑在这台电脑上，关机即下线 —— 想常驻需要放到云服务器或免费容器；<b>静态网页</b>可以打包上传到免费云托管（Cloudflare Pages / Netlify / Vercel），地址固定、关机也能访问。</div>
       <div class="d-field" style="max-width:560px">
+        <label class="sr-only" for="in-pack">要导出的静态文件夹路径</label>
         <input type="text" id="in-pack" placeholder="要导出的静态文件夹路径，例如 /Users/you/项目/dist">
         <button class="btn btn-primary btn-sm" onclick="doPack()">导出离线包</button>
       </div>
@@ -4744,6 +4811,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     </div>
 
     <div class="dep-stopped-note" id="dep-stopped-note" hidden></div>
+    <div class="dep-hosted-note" id="dep-hosted-note" hidden></div>
 
     <section class="dep-sec dep-group" id="dep-group-links">
       <button class="dep-group-btn" type="button" aria-expanded="true" aria-controls="dep-body-links" onclick="toggleDepGroup('links')">
@@ -4755,16 +4823,16 @@ body[data-page="system"] .main { padding-bottom: 48px; }
           <span class="dep-key">公网</span>
           <span class="dep-url" id="dep-url">—</span>
           <button class="dep-cp" onclick="copyText(document.getElementById('dep-url').textContent)" title="复制公网地址" aria-label="复制公网地址">复制</button>
-          <button class="btn btn-sm ghost" onclick="openUrl(document.getElementById('dep-url').textContent)">打开</button>
+          <button class="btn btn-sm ghost" onclick="openUrl(document.getElementById('dep-url').textContent)" aria-label="打开公网地址">打开</button>
         </div>
         <div class="dep-link" id="dep-share-row">
           <span class="dep-key">分享</span>
           <span class="dep-url" id="dep-share-url">—</span>
           <button class="dep-cp" onclick="copyText(document.getElementById('dep-share-url').textContent)" title="复制分享链接" aria-label="复制分享链接">复制</button>
-          <button class="btn btn-sm ghost" onclick="openUrl(document.getElementById('dep-share-url').textContent)">打开</button>
+          <button class="btn btn-sm ghost" onclick="openUrl(document.getElementById('dep-share-url').textContent)" aria-label="打开分享地址">打开</button>
         </div>
         <div class="dep-qr-wrap">
-          <div class="dep-qr" id="viz-qr" onclick="openQrZoom()" title="点击放大" role="button" tabindex="0" aria-label="放大二维码"></div>
+          <button type="button" class="dep-qr" id="viz-qr" onclick="openQrZoom()" title="点击放大" aria-label="放大二维码"></button>
           <div class="dep-qr-actions">
             <button class="btn btn-sm ghost" onclick="openQrZoom()">放大</button>
             <button class="btn btn-sm ghost" onclick="downloadVizQr()">下载 PNG</button>
@@ -4840,13 +4908,16 @@ body[data-page="system"] .main { padding-bottom: 48px; }
 
     <section class="dep-sec dep-actions" id="dep-actions">
       <div class="dep-label">操作</div>
-      <div class="dep-act-row">
+      <div class="dep-act-row" id="dep-host-actions" hidden>
+        <button class="btn btn-sm btn-primary" id="dep-host-redeploy-btn" onclick="vizRedeployHost()">重新部署</button>
+      </div>
+      <div class="dep-act-row" id="dep-local-actions">
         <button class="btn btn-sm btn-primary" id="dep-republish-btn" onclick="vizRepublish()" hidden>用同样配置重新发布</button>
         <button class="btn btn-sm btn-danger" id="dep-stop-btn" onclick="vizStop()">停止</button>
         <button class="btn btn-sm" id="dep-retry-btn" onclick="vizRetry()" title="检查并重建失联通道">重试通道</button>
         <button class="btn btn-sm" id="dep-check-btn" onclick="vizCheck()">重新自检</button>
       </div>
-      <div class="dep-pin-row">
+      <div class="dep-pin-row" id="dep-pin-row">
         <input type="text" id="viz-pin-input" maxlength="32" placeholder="新口令；留空提交=移除" autocomplete="off" aria-label="新访问口令">
         <button class="btn btn-sm" id="dep-pin-btn" onclick="vizSetPin()">改口令</button>
       </div>
@@ -4886,7 +4957,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     <div class="modal-sub" id="license-summary">读取中…</div>
     <div class="license-current" id="license-current"></div>
     <div class="field" id="license-key-field">
-      <label>许可密钥</label>
+      <label for="license-key">许可密钥</label>
       <textarea id="license-key" class="license-key" rows="4" placeholder="PWV1.…（购买后由卖家发送，整段粘贴）" autocomplete="off" spellcheck="false"></textarea>
     </div>
     <div class="modal-foot">
@@ -4898,10 +4969,12 @@ body[data-page="system"] .main { padding-bottom: 48px; }
 </div>
 
 <!-- ======= ⌘K 命令面板 ======= -->
-<div class="overlay" id="kz-overlay">
+<div class="overlay" id="kz-overlay" aria-label="命令面板">
   <div class="modal">
-    <input id="kz-input" placeholder="输入命令：发布 / 停止 / 打开 / 切换主题…" autocomplete="off">
-    <div id="kz-list"></div>
+    <input id="kz-input" type="search" role="combobox" aria-autocomplete="list"
+      aria-expanded="false" aria-controls="kz-list" aria-label="搜索命令"
+      placeholder="输入命令：发布 / 停止 / 打开 / 切换主题…" autocomplete="off">
+    <div id="kz-list" role="listbox" aria-label="命令"></div>
   </div>
 </div>
 
@@ -4911,7 +4984,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     <div class="modal-title">停止发布？</div>
     <div class="modal-sub" id="stop-sub">停止后网址立即失效，之前拿到网址的人也无法再打开。</div>
     <div class="modal-foot">
-      <button class="btn" onclick="document.getElementById('stop-overlay').classList.remove('show')">取消</button>
+      <button class="btn" onclick="closeLayer('stop-overlay')">取消</button>
       <button class="btn btn-danger" id="stop-btn">确认停止</button>
     </div>
   </div>
@@ -4923,13 +4996,13 @@ body[data-page="system"] .main { padding-bottom: 48px; }
   <div class="drawer-head">
     <div class="app-name" id="dw-name">—</div>
     <span class="kind-badge" id="dw-kind"></span>
-    <button class="drawer-close" onclick="closeDrawer()">✕</button>
+    <button class="drawer-close" type="button" onclick="closeDrawer()" aria-label="关闭应用详情">✕</button>
   </div>
   <div class="drawer-body">
     <div class="d-sec">
       <div class="d-label">公网网址</div>
       <div class="url-row"><span class="u" id="dw-url"></span>
-        <button class="cp" onclick="copyText(document.getElementById('dw-url').textContent)" title="复制">
+        <button class="cp" type="button" onclick="copyText(document.getElementById('dw-url').textContent)" title="复制" aria-label="复制公网网址">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>
         </button></div>
       <div class="d-hint" id="dw-meta"></div>
@@ -4943,10 +5016,12 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     <div class="d-sec">
       <div class="d-label">上游兼容 <span class="more">密钥只存本机</span></div>
       <div class="d-field">
+        <label class="sr-only" for="dw-hostmode">上游 Host 模式</label>
         <select id="dw-hostmode" onchange="saveHostMode()"></select>
       </div>
       <div class="d-hint" id="dw-hostmode-hint"></div>
       <div class="d-field" style="margin-top:9px">
+        <label class="sr-only" for="dw-auth-kind">上游凭据种类</label>
         <select id="dw-auth-kind" onchange="renderAuthFields()">
           <option value="">不注入凭据</option>
           <option value="bearer">注入 Bearer 令牌</option>
@@ -4962,11 +5037,12 @@ body[data-page="system"] .main { padding-bottom: 48px; }
       <div class="d-label">分享</div>
       <div class="url-row" id="dw-share-row" style="display:none">
         <span class="u" id="dw-share-url"></span>
-        <button class="cp" onclick="copyText(document.getElementById('dw-share-url').textContent)" title="复制分享链接">
+        <button class="cp" type="button" onclick="copyText(document.getElementById('dw-share-url').textContent)" title="复制分享链接" aria-label="复制分享链接">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>
         </button>
       </div>
       <div class="d-field" id="dw-share-desc-row" style="display:none;margin-top:9px">
+        <label class="sr-only" for="dw-share-desc">分享页说明</label>
         <input type="text" id="dw-share-desc" maxlength="300" placeholder="分享页说明（可选，例如：给客户看的演示版）">
         <button class="btn btn-sm" onclick="saveShareDesc()">保存</button>
       </div>
@@ -4988,8 +5064,8 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     <div class="d-sec">
       <div class="d-label">访问统计
         <span class="chart-toggle">
-          <button class="ctab active" id="ct-24" onclick="setChartHours(24)">24 小时</button>
-          <button class="ctab" id="ct-168" onclick="setChartHours(168)">7 天</button>
+          <button type="button" class="ctab active" id="ct-24" aria-pressed="true" onclick="setChartHours(24)">24 小时</button>
+          <button type="button" class="ctab" id="ct-168" aria-pressed="false" onclick="setChartHours(168)">7 天</button>
         </span>
       </div>
       <div class="stat-row">
@@ -5007,11 +5083,13 @@ body[data-page="system"] .main { padding-bottom: 48px; }
     <div class="d-sec">
       <div class="d-label">设置</div>
       <div class="d-field">
+        <label class="sr-only" for="dw-rename">应用名称</label>
         <input type="text" id="dw-rename" placeholder="改名">
         <button class="btn btn-sm" onclick="saveRename()">保存</button>
       </div>
       <div class="d-field" style="margin-top:9px">
-        <input type="text" id="dw-pin" placeholder="访问口令（留空提交=移除）" maxlength="32">
+        <label class="sr-only" for="dw-pin">访问口令</label>
+        <input type="text" id="dw-pin" placeholder="访问口令（留空提交=移除）" maxlength="32" autocomplete="off">
         <button class="btn btn-sm" onclick="savePin()">应用</button>
       </div>
       <div class="d-hint">设置口令后打开网址需先验证；改动立即生效，无需换网址。</div>
@@ -5032,7 +5110,7 @@ body[data-page="system"] .main { padding-bottom: 48px; }
 </div>
 
 <!-- ======= 二维码放大 ======= -->
-<div class="overlay" id="qr-overlay" onclick="if(event.target===this) closeQrZoom()">
+<div class="overlay" id="qr-overlay">
   <div class="modal qr-modal">
     <div class="modal-title">扫码打开</div>
     <div class="modal-sub" id="qr-sub">二维码由本机生成，不经过外链服务。</div>
@@ -5241,8 +5319,8 @@ function hostedCard(h) {
       '<div class="app-name">' + esc(h.name) + '</div>' +
       '<span class="kind-badge" style="color:var(--gold);border-color:var(--gold)">🌐 云端托管</span>' +
     '</div>' +
-    '<div class="url-row"><span class="u" onclick="openUrl(' + jsq(h.url) + ')" title="点击打开">' + esc(h.url) + '</span>' +
-      '<button class="cp" onclick="copyText(' + jsq(h.url) + ')" title="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
+    '<div class="url-row"><a class="u" href="' + esc(h.url) + '" onclick="openUrl(' + jsq(h.url) + ');return false" title="点击打开">' + esc(h.url) + '</a>' +
+      '<button type="button" class="cp" onclick="copyText(' + jsq(h.url) + ')" title="复制网址" aria-label="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
     '<div class="app-meta">' + esc(h.files) + ' 个文件 · 更新于 ' + esc(h.updated) + ' · <span style="color:var(--accent-deep)">关机可访问</span></div>' +
     '<div class="app-actions">' +
       '<button class="btn btn-sm" onclick="openUrl(' + jsq(h.url) + ')">打开</button>' +
@@ -5252,11 +5330,15 @@ function hostedCard(h) {
     '</div></div>';
 }
 async function redeployHost(name) {
-  toast("重新部署中…（约 30-60 秒）");
-  const d = await api("/api/host-redeploy", {name});
-  if (!d.ok) return toast(d.error ? d.error.message : "部署失败", false);
-  toast("已重新部署：" + d.data.url);
-  await refresh();
+  if (operationBusy()) return toast("有任务正在执行，稍后再试", false);
+  return startPublishJob("/api/host-redeploy", {name}, {
+    mode: "host", label: "重新部署云端托管",
+    onSuccess: async data => {
+      toast("已重新部署：" + (data.url || name));
+      await refresh();
+    },
+    onError: err => toast(err.message || "部署失败", false)
+  });
 }
 function appCard(a) {
   const src = a.kind === "pages" ? esc(a.folder) : "127.0.0.1:" + a.port;
@@ -5277,8 +5359,8 @@ function appCard(a) {
       checkBadge(a) +
     '</div>' +
     (a.risky ? '<div class="risky-badge">⚠ ' + esc(a.risky) + '</div>' : '') +
-    '<div class="url-row"><span class="u" onclick="openUrl(' + jsq(a.url) + ',' + jsq(a.id) + ')" title="点击打开">' + esc(a.url) + '</span>' +
-      '<button class="cp" onclick="copyText(' + jsq(a.url) + ')" title="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
+    '<div class="url-row"><a class="u" href="' + esc(a.url) + '" onclick="openUrl(' + jsq(a.url) + ',' + jsq(a.id) + ');return false" title="点击打开">' + esc(a.url) + '</a>' +
+      '<button type="button" class="cp" onclick="copyText(' + jsq(a.url) + ')" title="复制网址" aria-label="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
     '<div class="app-meta">' + pvText + ' · ' + (a.pinned ? "🔐 口令保护 · " : "") + (a.auth_kind ? "🔑 代填上游凭据 · " : "") + (a.expires_at ? '<span class="badge-exp' + (a.expires_at - Date.now()/1000 < 3600 ? " soon" : "") + '">⏳ 剩余 ' + fmtRemain(a.expires_at) + '</span> · ' : "") + esc(a.started) + ' ' + launched + aliveTxt + '</div>' +
     '<div class="qr-panel" id="qr-' + esc(a.id) + '"><div class="q" id="qrs-' + esc(a.id) + '"></div><div class="t">扫码直达应用；给客户看请用「分享链接」</div></div>' +
     '<div class="app-actions">' +
@@ -5394,6 +5476,107 @@ document.addEventListener("click", e => {
   if (p.classList.contains("show") && !p.contains(e.target) && e.target.closest("#bell-btn") === null)
     notifyPanelClose();
 });
+
+let activeLayer = null;
+let layerReturnFocus = null;
+const layerInertState = new WeakMap();
+const LAYER_FOCUSABLE = [
+  'a[href]:not([tabindex="-1"])', 'button:not([disabled]):not([tabindex="-1"])',
+  'input:not([disabled]):not([tabindex="-1"])',
+  'select:not([disabled]):not([tabindex="-1"])',
+  'textarea:not([disabled]):not([tabindex="-1"])',
+  '[tabindex]:not([tabindex="-1"])'
+].join(",");
+
+function layerVisible(el) {
+  return !!(el && !el.hidden && el.getClientRects().length
+    && getComputedStyle(el).visibility !== "hidden");
+}
+
+function focusLayerFirst(layer, selector) {
+  const wanted = selector && layer.querySelector(selector);
+  const first = layerVisible(wanted) ? wanted : Array.from(layer.querySelectorAll(LAYER_FOCUSABLE))
+    .find(layerVisible);
+  if (first) first.focus({preventScroll: true});
+}
+
+function openLayer(id, selector, returnFocus) {
+  const layer = document.getElementById(id);
+  if (!layer) return;
+  const previousLayer = activeLayer;
+  const focusSource = returnFocus || document.activeElement;
+  if (previousLayer && previousLayer !== layer) closeTopLayer(false);
+  layer.classList.add("show");
+  layer.setAttribute("role", "dialog");
+  layer.setAttribute("aria-modal", "true");
+  const title = layer.querySelector(".modal-title, .app-name, .brand-name, .viz-head b");
+  if (title) {
+    if (!title.id) title.id = id + "-title";
+    layer.setAttribute("aria-labelledby", title.id);
+  }
+  activeLayer = layer;
+  layerReturnFocus = previousLayer && previousLayer.contains(focusSource)
+    ? document.getElementById("assets-toggle") || document.body
+    : focusSource;
+  layerInertState.set(layer, new Map());
+  Array.from(document.body.children).forEach(el => {
+    if (el === layer || el.id === "sr-live" || el.classList.contains("drawer-backdrop")) return;
+    layerInertState.get(layer).set(el, el.inert);
+    el.inert = true;
+  });
+  setTimeout(() => {
+    if (activeLayer === layer) focusLayerFirst(layer, selector);
+  }, 0);
+}
+
+function closeLayer(id, restoreFocus = true) {
+  const layer = document.getElementById(id);
+  if (!layer) return;
+  layer.classList.remove("show");
+  if (id === "asset-rail") document.body.classList.remove("rail-open");
+  if (id === "viz-rail") document.body.classList.remove("viz-open");
+  layer.querySelectorAll('[role="combobox"][aria-expanded]').forEach(input => {
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  });
+  const savedState = layerInertState.get(layer);
+  if (savedState) {
+    savedState.forEach((wasInert, el) => { el.inert = wasInert; });
+    layerInertState.delete(layer);
+  }
+  if (activeLayer !== layer) return;
+  activeLayer = null;
+  if (restoreFocus && layerReturnFocus && layerReturnFocus.isConnected)
+    layerReturnFocus.focus({preventScroll: true});
+  layerReturnFocus = null;
+}
+
+function closeTopLayer(restoreFocus = true) {
+  if (activeLayer) closeLayer(activeLayer.id, restoreFocus);
+}
+
+function trapLayerFocus(e) {
+  if (!activeLayer) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    closeTopLayer();
+    return;
+  }
+  if (e.key !== "Tab") return;
+  const items = Array.from(activeLayer.querySelectorAll(LAYER_FOCUSABLE)).filter(layerVisible);
+  if (!items.length) { e.preventDefault(); return; }
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !activeLayer.contains(document.activeElement))) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+document.addEventListener("keydown", trapLayerFocus, true);
 
 // ---------- 左栏：资产档案 + 时间线 ----------
 let selectedAssetId = localStorage.getItem("panweb-selected") || null;
@@ -5548,15 +5731,14 @@ function renderAssetList() {
       ? (x.snapshot ? (a.expires_text || "") : (a.expires_at ? fmtRemain(a.expires_at) : ""))
       : "";
     const active = x.id === selectedAssetId ? " active" : "";
-    return '<div class="asset-item' + active + '" data-id="' + esc(x.id) + '" role="button" ' +
-      'tabindex="0" onclick="selectAsset(' + jsq(x.id) + ')" ' +
-      'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();selectAsset(' + jsq(x.id) + ')}">' +
+    return '<button type="button" class="asset-item' + active + '" data-id="' + esc(x.id) + '" ' +
+      'aria-pressed="' + (active ? "true" : "false") + '" onclick="selectAsset(' + jsq(x.id) + ')">' +
       '<span class="asset-dot ' + st + '"></span>' +
       '<span class="asset-body"><span class="asset-name">' + esc(a.title || a.name) + '</span>' +
       '<span class="asset-meta"><span class="asset-state ' + st + '">' + statusText(st) + '</span>' +
       '<span>' + esc(lifecycleText(a, x.hosted, x.snapshot)) + '</span><span>' +
       esc(exp) + '</span></span></span>' +
-      '<span class="asset-pv">' + esc(pv) + '</span></div>';
+      '<span class="asset-pv">' + esc(pv) + '</span></button>';
   }).join("");
 }
 
@@ -5564,12 +5746,17 @@ function selectAsset(id) {
   if (!findAsset(id)) return;
   selectedAssetId = id;
   globalPreview = false;
+  const hadFocus = document.activeElement && document.activeElement.classList.contains("asset-item");
   localStorage.setItem("panweb-selected", id);
   if (typeof stageResetToPreview === "function") stageResetToPreview();
   renderAssetList();
   loadAssetTimeline(id);
   if (typeof renderViz === "function") renderViz();
   if (typeof renderStage === "function") renderStage();
+  if (hadFocus) {
+    const next = document.querySelector('.asset-item[data-id="' + CSS.escape(id) + '"]');
+    if (next) next.focus({preventScroll: true});
+  }
 }
 
 function timelineLabel(type) { return EVENT_LABELS[type] || type; }
@@ -5739,15 +5926,19 @@ async function scanPorts(target) {
 function openRail() {
   document.body.classList.remove("viz-open");
   document.body.classList.add("rail-open");
+  openLayer("asset-rail", "#rail-close", document.getElementById("assets-toggle"));
   if (typeof tmFitSoon === "function") setTimeout(tmFitSoon, 260);
 }
 function openViz() {
   document.body.classList.remove("rail-open");
   document.body.classList.add("viz-open");
+  openLayer("viz-rail", "#viz-close", document.getElementById("viz-toggle"));
   if (typeof tmFitSoon === "function") setTimeout(tmFitSoon, 260);
 }
 function closeDrawers() {
   document.body.classList.remove("rail-open", "viz-open");
+  closeLayer("asset-rail");
+  closeLayer("viz-rail");
   if (typeof tmFitSoon === "function") setTimeout(tmFitSoon, 260);
 }
 document.getElementById("asset-search").addEventListener("input", renderAssetList);
@@ -5769,6 +5960,7 @@ function notifyPanelClose() {
   const panel = notifyPanel();
   if (!panel || !panel.classList.contains("show")) return;
   panel.classList.remove("show");
+  document.getElementById("bell-btn").setAttribute("aria-expanded", "false");
   NOTIFY_ROWS = null;
   NOTIFY_PENDING_ID += 1;
 }
@@ -5779,6 +5971,8 @@ function toggleBell(e) {
   const open = !panel.classList.contains("show");
   if (!open) { notifyPanelClose(); return; }
   panel.classList.add("show");
+  document.getElementById("bell-btn").setAttribute("aria-expanded", "true");
+  document.querySelector("#bell-panel .ctab").focus({preventScroll: true});
   checkNotifs();
   loadNotifyPanel();
 }
@@ -5832,7 +6026,7 @@ function renderNotifyPanel() {
     const canJump = ev.entry_id && typeof findAsset === "function" && findAsset(ev.entry_id);
     return '<button type="button" class="bell-item' + unread + '" data-i="' + i + '" ' +
       'onclick="notifyGo(' + i + ')" ' +
-      (canJump ? 'aria-label="跳转到 ' + esc(ev.summary || "") + '"' : 'aria-disabled="true"') + ">" +
+      (canJump ? 'aria-label="跳转到 ' + esc(ev.summary || "") + '"' : " disabled") + ">" +
       '<span class="bell-text">' + esc(ev.summary || "") + "</span>" +
       '<span class="bell-kind">' + esc(notifyLabel(ev.type)) + (canJump ? "" : " · 已不存在") + "</span>" +
       '<span class="t">' + esc(notifyTime(ev.ts)) + "</span></button>";
@@ -5853,6 +6047,11 @@ function notifyGo(i) {
 }
 
 function notifyReload() { loadNotifyPanel(true); }
+document.addEventListener("click", e => {
+  const panel = notifyPanel();
+  if (panel.classList.contains("show") && !panel.contains(e.target) && e.target.id !== "bell-btn")
+    notifyPanelClose();
+});
 
 // ---------- 右栏：部署详情（只消费 /api/state 与 /api/history） ----------
 const NODE_DEFAULT = {state: "unknown", detail: "暂无数据"};
@@ -5875,8 +6074,10 @@ function fmtRemain(expiresAt) {
 function vizSubject() {
   const snap = typeof currentSnapshot === "function" ? currentSnapshot() : null;
   if (snap) return {snap: snap, detail: DETAIL_CACHE[snap.id]};
-  const a = currentAsset();
-  return a ? {a: a, detail: DETAIL_CACHE[a.id]} : null;
+  const found = findAsset(selectedAssetId);
+  return found && !found.snapshot
+    ? {a: found.a, hosted: !!found.hosted, detail: DETAIL_CACHE[found.a.id]}
+    : null;
 }
 
 function subjectUrl(subject) {
@@ -6019,6 +6220,7 @@ function clearDeployment() {
   document.getElementById("dep-share-row").classList.add("is-empty");
   document.getElementById("dep-stopped-row").hidden = true;
   document.getElementById("dep-stopped-note").hidden = true;
+  document.getElementById("dep-hosted-note").hidden = true;
   document.getElementById("dep-links").innerHTML =
     '<div class="rail-empty">还没有历史链接。</div>';
   const qr = document.getElementById("viz-qr");
@@ -6037,6 +6239,13 @@ function clearDeployment() {
 function resetActions() {
   const rep = document.getElementById("dep-republish-btn");
   rep.hidden = true;
+  document.getElementById("dep-host-actions").hidden = true;
+  document.getElementById("dep-local-actions").hidden = false;
+  document.getElementById("dep-pin-row").hidden = false;
+  ["dep-group-status", "dep-group-history", "dep-group-process"].forEach(id => {
+    document.getElementById(id).hidden = false;
+  });
+  document.getElementById("dep-share-row").hidden = false;
   ["dep-stop-btn", "dep-retry-btn", "dep-check-btn", "dep-pin-btn"].forEach(id => {
     const el = document.getElementById(id);
     el.disabled = false;
@@ -6065,6 +6274,31 @@ function renderVizEmpty(html) {
   clearDeployment();
 }
 
+function renderHosted(a) {
+  document.getElementById("viz-empty").hidden = true;
+  document.getElementById("viz-panel").hidden = false;
+  renderBase({a: a}, "云端托管", "hosted",
+    "GitHub Pages · " + (a.files || 0) + " 个文件 · 更新于 " + (a.updated || "未知"));
+  renderLinks({a: a});
+  renderHistoryLinks([]);
+  document.getElementById("dep-share-row").hidden = true;
+  ["dep-group-status", "dep-group-history", "dep-group-process"].forEach(id => {
+    document.getElementById(id).hidden = true;
+  });
+  document.getElementById("dep-host-actions").hidden = false;
+  document.getElementById("dep-local-actions").hidden = true;
+  document.getElementById("dep-pin-row").hidden = true;
+  document.getElementById("dep-host-redeploy-btn").disabled = operationBusy();
+  const note = document.getElementById("dep-hosted-note");
+  note.innerHTML = "<b>关机也能访问</b><div>仓库 " + esc(a.repo || "未知") +
+    " 为公开静态站点；重新部署会用本地保存的站点内容覆盖线上版本。</div>";
+  note.hidden = false;
+  document.getElementById("viz-visitors").innerHTML =
+    '<div class="rail-empty">云端托管由 GitHub Pages 提供访问统计。</div>';
+  document.getElementById("dep-visitors-note").textContent = "GitHub Pages";
+  VIZ_VISITS_ID = "";
+}
+
 function renderViz() {
   resetActions();
   const found = findAsset(selectedAssetId);
@@ -6074,7 +6308,7 @@ function renderViz() {
     return;
   }
   if (found.hosted) {
-    renderVizEmpty("<b>云端托管</b><p>这个资产不在这台电脑上运行，没有本机代理 / 隧道 / 源应用节点。</p>");
+    renderHosted(found.a);
     return;
   }
   if (found.snapshot) {
@@ -6084,6 +6318,8 @@ function renderViz() {
   const a = found.a;
   document.getElementById("viz-empty").hidden = true;
   document.getElementById("viz-panel").hidden = false;
+  document.getElementById("dep-stopped-note").hidden = true;
+  document.getElementById("dep-hosted-note").hidden = true;
   const expired = a.expires_at && a.expires_at < Date.now() / 1000;
   renderBase({a: a, detail: DETAIL_CACHE[a.id]},
     expired ? "已到期" : (a.alive ? "在线" : "已停止"),
@@ -6106,6 +6342,12 @@ function renderViz() {
 function currentAsset() {
   const found = findAsset(selectedAssetId);
   return found && !found.hosted && !found.snapshot ? found.a : null;
+}
+
+function vizRedeployHost() {
+  const found = findAsset(selectedAssetId);
+  if (!found || !found.hosted) return;
+  redeployHost(found.a.name);
 }
 
 function vizStop() {
@@ -6193,6 +6435,14 @@ async function vizSetPin() {
   }
 }
 
+// 页面不可见时不再让装饰动效耗电；低性能设备直接静态化
+document.addEventListener("visibilitychange", () => {
+  document.body.classList.toggle("page-hidden", document.hidden);
+});
+if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) {
+  document.body.classList.add("low-power");
+}
+
 function openQrZoom() {
   const subject = vizSubject();
   if (!subject) return;
@@ -6201,11 +6451,11 @@ function openQrZoom() {
   const holder = document.getElementById("qr-zoom");
   holder.innerHTML = qrSvg(target, 8, 4);
   document.getElementById("qr-target-url").textContent = target;
-  document.getElementById("qr-overlay").classList.add("show");
+  openLayer("qr-overlay", ".modal-foot .btn", document.activeElement);
 }
 
 function closeQrZoom() {
-  document.getElementById("qr-overlay").classList.remove("show");
+  closeLayer("qr-overlay");
 }
 
 function downloadVizQr() {
@@ -6238,18 +6488,6 @@ function downloadVizQr() {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1500);
   }, "image/png");
-}
-
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") closeQrZoom();
-});
-
-// 页面不可见时不再让装饰动效耗电；低性能设备直接静态化
-document.addEventListener("visibilitychange", () => {
-  document.body.classList.toggle("page-hidden", document.hidden);
-});
-if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) {
-  document.body.classList.add("low-power");
 }
 
 // ---------- 右栏：分组折叠（只持久化布尔）与最近访客 ----------
@@ -6364,6 +6602,7 @@ function snapStopLabel(reason) {
 }
 
 function renderStopped(snap) {
+  document.getElementById("dep-hosted-note").hidden = true;
   const detail = DETAIL_CACHE[snap.id];
   const expired = snap.stop_reason === "expired" ||
     snap.stop_reason === "invalid_expires_at";
@@ -6421,7 +6660,7 @@ function renderStopped(snap) {
 async function vizRepublish() {
   const snap = currentSnapshot();
   if (!snap) return;
-  if (commandBusy) return toast("有指令正在执行，稍后再试", false);
+  if (operationBusy()) return toast("有任务正在执行，稍后再试", false);
   const input = document.getElementById("viz-pin-input");
   const pin = (input.value || "").trim();
   if (pin && pin.length < 4) {
@@ -6440,21 +6679,13 @@ async function vizRepublish() {
   } else {
     return addError("上次目标缺失", "快照里没有端口或文件夹；请用「新建应用」重新填写。", null);
   }
-  setCommandBusy(true);
-  addStep("正在用上次配置重新发布" + (pin ? "（带新口令）" : "") + "…");
   input.value = "";
-  try {
-    const d = await api(endpoint, body);
-    if (!d.ok) {
-      const err = d.error || {};
-      return addError(err.message || "重新发布失败", err.hint || "检查目标后重试",
-        null, '<button class="btn btn-sm ghost" onclick="openPublish(\'port\')">新建应用</button>');
-    }
-    if (d.data && d.data.job) return await pollJob(d.data.job, {options: {pin: pin || ""}});
-    return await onJobSuccess(d.data, {options: {pin: pin || ""}});
-  } finally {
-    setCommandBusy(false);
-  }
+  return startPublishJob(endpoint, body, {
+    mode: "republish", label: "用上次配置重新发布",
+    onSuccess: entry => onJobSuccess(entry, {options: {pin: pin || ""}}),
+    onError: (err) => addError(err.message || "重新发布失败", err.hint || "检查目标后重试",
+      null, '<button class="btn btn-sm ghost" onclick="openPublish(\'port\')">新建应用</button>')
+  });
 }
 
 async function vizCheckSource(snap) {
@@ -6522,54 +6753,22 @@ function addResult(html, actions) {
   stageNote(html + '<span class="sn-acts">' + (actions || "") + "</span>", "good");
   announce(noteText(html));
 }
+function operationBusy() {
+  return commandBusy || pubTaskBusy();
+}
+
 function setCommandBusy(busy) {
   commandBusy = busy;
-  document.querySelectorAll("#stage-quickbar .quick-btn").forEach(b => { b.disabled = busy; });
+  const locked = operationBusy();
+  document.querySelectorAll("#stage-quickbar .quick-btn, .tab, #topbar-new, #topbar-pub, #rail-new, #dep-host-redeploy-btn, #dep-republish-btn")
+    .forEach(b => { b.disabled = locked; });
   const pub = document.getElementById("pub-btn");
-  if (pub) pub.disabled = busy;
+  if (pub) pub.disabled = locked;
   const stage = document.getElementById("stage");
-  if (stage) stage.setAttribute("aria-busy", busy ? "true" : "false");
+  if (stage) stage.setAttribute("aria-busy", locked ? "true" : "false");
 }
 
 function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
-function stepText(step) {
-  if (!step) return "";
-  if (typeof step === "string") return step;
-  return step.text || step.label || step.message || JSON.stringify(step);
-}
-
-async function pollJob(jobId, parsed) {
-  let seen = 0;
-  let lastText = "";
-  for (let i = 0; i < 1800; i++) {
-    await sleep(700);
-    const d = await api("/api/job?id=" + encodeURIComponent(jobId));
-    if (!d.ok) {
-      const err = d.error || {};
-      return addError(err.message || "任务读取失败", err.hint || "控制台可能已重启", null,
-        '<button class="btn btn-sm ghost" onclick="refresh(true)">刷新</button>');
-    }
-    const job = d.data || {};
-    const steps = Array.isArray(job.steps) ? job.steps : [];
-    while (seen < steps.length) {
-      const text = stepText(steps[seen]);
-      if (text) addStep(text);
-      seen += 1;
-    }
-    if (!steps.length && job.step && job.step !== lastText) {
-      lastText = job.step;
-      addStep(lastText);
-    }
-    if (job.done) {
-      if (job.ok) return onJobSuccess(job.result, parsed);
-      return addError((job.error && (job.error.message || job.error)) || "发布失败",
-        job.error && job.error.hint, null,
-        '<button class="btn btn-sm ghost" onclick="openPublish(\'port\')">重新填写</button>');
-    }
-  }
-  addError("等待超时", "任务仍在后台运行，可刷新状态或重新发布。", null,
-    '<button class="btn btn-sm ghost" onclick="refresh(true)">刷新</button>');
-}
 
 async function onJobSuccess(entry, parsed) {
   entry = entry || {};
@@ -6889,13 +7088,12 @@ function openStageCreate() {
 }
 
 function stageResetToPreview() {
-  if (stageMode === "create") stageMode = "preview";
+  if (stageMode === "create" && !pubTaskBusy()) stageMode = "preview";
 }
 
 function stageBack() {
-  if (pubPoll) { clearInterval(pubPoll); pubPoll = null; }
   stageMode = "preview";
-  resetPubFeedback();
+  if (!pubTask || !pubTaskBusy()) resetPubFeedback();
   renderStage();
 }
 
@@ -6984,9 +7182,17 @@ async function quickScan() {
 // ---------- 新建应用：中栏就地表单（不再弹独立模态） ----------
 let pubTab = "port";
 let pubDefaults = null;
-let pubPoll = null;
+let pubTask = null;
+let detectSeq = 0;
+const PUB_BUSY_STATES = ["preparing", "submitting", "running"];
 
 function openPublish(tab) {
+  if (pubTaskBusy()) { showPublishTask(); return; }
+  if (pubTask) {
+    pubTask.state = "cancelled";
+    pubTask = null;
+    renderPubTask();
+  }
   if (STATE && STATE.license && STATE.license.activation_required) {
     toast("试用已结束，请先激活买断版", false);
     openLicense();
@@ -7019,16 +7225,19 @@ function openPublish(tab) {
   }, 120);
 }
 function closePublish() {
-  if (pubPoll) { clearInterval(pubPoll); pubPoll = null; }
   stageBack();
 }
 function resetPubFeedback() {
   const btn = document.getElementById("pub-btn");
   if (btn) {
-    btn.disabled = false;
+    btn.disabled = operationBusy();
     btn.textContent = pubTab === "project" ? "启动并发布"
       : pubTab === "cloud" ? "上传并托管" : "发布";
   }
+  const cancel = document.getElementById("pub-cancel");
+  if (cancel) cancel.textContent = "取消";
+  const back = document.getElementById("stage-back");
+  if (back) back.textContent = "返回预览";
   hidePubError();
   const box = document.getElementById("pub-progress");
   if (box) { box.hidden = true; document.getElementById("pub-steps").innerHTML = ""; }
@@ -7037,10 +7246,18 @@ function hidePubError() {
   const box = document.getElementById("pub-error");
   if (box) { box.hidden = true; box.innerHTML = ""; }
 }
-function switchTab(tab) {
+function switchTab(tab, force) {
+  if (pubTaskBusy() && !force) {
+    toast("发布任务进行中，完成后可切换方式", false);
+    return;
+  }
   pubTab = tab;
-  ["port", "pages", "project", "cloud"].forEach(t =>
-    document.getElementById("tab-" + t).classList.toggle("active", t === tab));
+  ["port", "pages", "project", "cloud"].forEach(t => {
+    const button = document.getElementById("tab-" + t);
+    button.classList.toggle("active", t === tab);
+    button.setAttribute("aria-selected", t === tab ? "true" : "false");
+    button.tabIndex = t === tab ? 0 : -1;
+  });
   document.getElementById("pane-port").style.display = tab === "port" ? "" : "none";
   document.getElementById("pane-pages").style.display = tab === "pages" ? "" : "none";
   document.getElementById("pane-project").style.display = tab === "project" ? "" : "none";
@@ -7060,6 +7277,20 @@ function switchTab(tab) {
     tab === "project" ? "启动并发布" : tab === "cloud" ? "上传并托管" : "发布";
   updateRisk();
 }
+document.querySelector(".tabs").addEventListener("keydown", e => {
+  const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+  if (!keys.includes(e.key)) return;
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const current = tabs.indexOf(document.activeElement);
+  if (current < 0) return;
+  e.preventDefault();
+  let next = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1
+    : (current + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+  if (pubTaskBusy()) { tabs[next].focus(); return; }
+  switchTab(tabs[next].id.slice(4));
+  tabs[next].focus();
+});
+
 async function loadPublishOptions() {
   const list = document.getElementById("cand-list");
   if (pubTab === "port") list.innerHTML = '<div class="feed-empty">扫描中…</div>';
@@ -7102,12 +7333,11 @@ function renderCandidates(cands, defaults) {
     return;
   }
   list.innerHTML = cands.map(c =>
-    '<div class="cand" data-port="' + c.port + '" data-risky="' + esc(c.risky || "") + '" onclick="selCand(this)">' +
+    '<button type="button" class="cand" data-port="' + c.port + '" data-risky="' + esc(c.risky || "") + '" aria-pressed="false" onclick="selCand(this)">' +
     '<span class="c-port">' + c.port + '</span><span class="c-title">' + esc(c.title) + '</span>' +
     '<span class="c-proc">' + esc(c.process || "") + '</span>' +
     (c.published ? '<span class="c-risk" style="color:var(--accent);background:var(--accent-soft)">已发布</span>' : '') +
-    (c.risky ? '<span class="c-risk">⚠ 高危</span>' : '') + '</div>').join("");
-  // 少一步：上次用过的端口还在，或只有一个未发布候选，就直接选中
+    (c.risky ? '<span class="c-risk">⚠ 高危</span>' : '') + '</button>').join("");
   const previous = Number(defaults && defaults.last_port);
   const fresh = cands.filter(c => !c.published);
   const pick = cands.find(c => c.port === previous) || (fresh.length === 1 ? fresh[0] : null);
@@ -7117,6 +7347,7 @@ function renderCandidates(cands, defaults) {
   }
 }
 function selCand(el) {
+  document.querySelectorAll(".cand").forEach(c => c.setAttribute("aria-pressed", c === el ? "true" : "false"));
   document.querySelectorAll(".cand").forEach(x => x.classList.remove("sel"));
   el.classList.add("sel");
   selPort = el.dataset.port;
@@ -7139,14 +7370,15 @@ function updateRisk() {
   }
 }
 
-// 项目识别
 async function detectProject() {
   const folder = document.getElementById("in-project").value.trim();
   const line = document.getElementById("detect-line");
   if (!folder) return;
+  const seq = ++detectSeq;
   line.className = "detect-line show warn";
   line.textContent = "识别中…";
   const d = await api("/api/detect?folder=" + encodeURIComponent(folder));
+  if (seq !== detectSeq) return;
   if (!d.ok) {
     line.className = "detect-line show err";
     line.textContent = d.error ? d.error.message : "识别失败";
@@ -7154,6 +7386,7 @@ async function detectProject() {
     return;
   }
   detected = d.data;
+  if (seq !== detectSeq) return;
   if (detected.type === "static" || detected.type === "node") {
     line.className = "detect-line show ok";
     line.textContent = "✓ " + detected.detail + "，可以直接启动并发布";
@@ -7171,7 +7404,7 @@ document.addEventListener("input", e => {
 });
 
 async function doPublish() {
-  const btn = document.getElementById("pub-btn");
+  if (pubTaskBusy()) { showPublishTask(); return; }
   const pin = document.getElementById("in-pin").value.trim() || null;
   const expires = document.getElementById("in-exp").value || null;
   const share = document.getElementById("in-share").checked;
@@ -7181,13 +7414,14 @@ async function doPublish() {
   if (pubTab === "port") {
     const port = parseInt(document.getElementById("in-port").value, 10);
     if (!port) {
-      // 留空不拦：服务端会挑上次端口或唯一候选；拿不准时会直接告诉我们
-      body = {port: null, name: document.getElementById("in-name").value.trim() || null, pin, expires, share, title, desc};
+      body = {port: null, name: document.getElementById("in-name").value.trim() || null, pin, expires, share, title, desc,
+              risk_ack: document.getElementById("risk-ack").checked};
       path = "/api/publish";
     } else {
       if (selPortRisky && String(port) === String(selPort) && !document.getElementById("risk-ack").checked)
         return toast("请先勾选「我了解风险」", false);
-      body = {port, name: document.getElementById("in-name").value.trim() || null, pin, expires, share, title, desc};
+      body = {port, name: document.getElementById("in-name").value.trim() || null, pin, expires, share, title, desc,
+              risk_ack: document.getElementById("risk-ack").checked};
       path = "/api/publish";
     }
   } else if (pubTab === "pages") {
@@ -7200,19 +7434,27 @@ async function doPublish() {
     const folder = document.getElementById("in-cloudfolder").value.trim();
     const name = document.getElementById("in-name").value.trim() || null;
     if (fileEl.files && fileEl.files.length) {
-      btn.disabled = true;
-      btn.innerHTML = '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><path d="M21 12a9 9 0 11-6.2-8.56"/></svg> 上传中…';
-      const files = [];
-      for (const f of fileEl.files) {
-        const buf = await f.arrayBuffer();
-        let bin = "";
-        const bytes = new Uint8Array(buf);
-        for (let i = 0; i < bytes.length; i += 0x8000)
-          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-        files.push({path: f.name, content_b64: btoa(bin)});
+      const task = createPubTask("preparing", {
+        mode: "form", tab: "cloud", label: "云端托管", path: "/api/host-upload",
+        body: {name, files: []}
+      });
+      renderPubFeedback(task);
+      try {
+        const files = [];
+        for (const f of fileEl.files) {
+          const buf = await f.arrayBuffer();
+          let bin = "";
+          const bytes = new Uint8Array(buf);
+          for (let i = 0; i < bytes.length; i += 0x8000)
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+          files.push({path: f.name, content_b64: btoa(bin)});
+        }
+        task.body.files = files;
+      } catch (e) {
+        finishPubTask(task, "failed", {message: "读取上传文件失败", hint: String(e && e.message || e)});
+        return false;
       }
-      body = {name, files};
-      path = "/api/host-upload";
+      return submitPublishTask(task);
     } else if (folder) {
       body = {path: folder, name};
       path = "/api/host";
@@ -7228,44 +7470,259 @@ async function doPublish() {
             share, pin, expires, title, desc};
     path = "/api/run";
   }
-  hidePubError();
-  btn.disabled = true;
-  const spin = '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><path d="M21 12a9 9 0 11-6.2-8.56"/></svg> ';
-  if (pubTab === "cloud") {
-    btn.innerHTML = spin + "上传并部署中…（约 30-60 秒）";
-    const d = await api(path, body);
-    if (!d.ok) return pubFail(d.error);
-    return pubDone(d.data);
+  return startPublishJob(path, body, {
+    mode: "form", tab: pubTab,
+    label: pubTab === "project" ? "启动并发布" : pubTab === "cloud" ? "云端托管" : "发布应用"
+  });
+}
+
+// ---------- 发布任务：跨视图轮询、幂等提交与可恢复状态 ----------
+function pubTaskBusy() {
+  return !!pubTask && PUB_BUSY_STATES.includes(pubTask.state);
+}
+
+const PUB_POLL_TIMEOUT_MS = 20 * 60 * 1000;
+
+function pubRequestId() {
+  if (window.crypto && typeof window.crypto.randomUUID === "function")
+    return window.crypto.randomUUID();
+  return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" +
+    Math.random().toString(36).slice(2);
+}
+
+function renderPubTask() {
+  const bar = document.getElementById("pub-taskbar");
+  if (!bar) return;
+  bar.hidden = !pubTask;
+  if (!pubTask) return;
+  const task = pubTask;
+  const text = document.getElementById("pub-taskbar-text");
+  const action = document.getElementById("pub-taskbar-action");
+  const close = document.getElementById("pub-taskbar-close");
+  bar.dataset.state = task.state;
+  if (task.state === "preparing") text.textContent = "正在准备发布内容…";
+  else if (task.state === "submitting")
+    text.textContent = task.submitError ? "提交结果未确认，可安全重试" : "正在提交发布任务…";
+  else if (task.state === "running") text.textContent = task.label + " · " + (task.step || "处理中…");
+  else if (task.state === "succeeded") text.textContent = task.label + " · 已完成";
+  else if (task.state === "lost") text.textContent = task.label + " · 控制台重启后任务状态丢失";
+  else text.textContent = task.label + " · 失败";
+  action.hidden = false;
+  action.textContent = task.state === "submitting" && task.submitError ? "重试提交"
+    : task.mode === "form" ? "查看进度" : "查看结果";
+  close.hidden = pubTaskBusy();
+  const cancel = document.getElementById("pub-cancel");
+  if (cancel) cancel.textContent = pubTaskBusy() ? "返回（后台继续）" : "取消";
+  const back = document.getElementById("stage-back");
+  if (back) back.textContent = pubTaskBusy() ? "返回（后台继续）" : "返回预览";
+}
+
+function showPublishTask() {
+  if (!pubTask) return;
+  switchPage("apps");
+  if (pubTask.mode === "form") {
+    pubTab = pubTask.tab;
+    switchTab(pubTab, true);
+    openStageCreate();
+    renderPubFeedback(pubTask);
+  } else {
+    renderBackgroundPubTask(pubTask);
   }
-  const first = pubTab === "project" ? "准备启动项目…" : "准备发布…";
-  showPubProgress({step: first, steps: [first], done: false});
-  btn.innerHTML = spin + esc(first);
-  // 慢动作异步跑：先拿 job id，再轮询步骤；失败时保留表单，方便直接重试
-  const d = await api(path, Object.assign({}, body, {async: true}));
-  if (!d.ok) return pubFail(d.error);
-  if (!d.data.job) return pubDone(d.data);
-  await pollPublish(d.data.job, btn, spin);
+}
+
+function dismissPubTask() {
+  if (!pubTask || pubTaskBusy()) return;
+  pubTask = null;
+  setCommandBusy(commandBusy);
+  renderPubTask();
+  resetPubFeedback();
+}
+
+function createPubTask(state, options) {
+  const task = Object.assign({
+    state, requestId: pubRequestId(), jobId: null, step: "准备中…", steps: [],
+    error: null, submitError: null, inFlight: false, result: null
+  }, options || {});
+  pubTask = task;
+  setCommandBusy(commandBusy);
+  renderPubTask();
+  return task;
+}
+
+async function startPublishJob(path, body, options) {
+  if (pubTaskBusy()) { showPublishTask(); return false; }
+  const task = createPubTask("submitting", Object.assign({}, options, {path, body}));
+  if (task.mode === "form") renderPubFeedback(task);
+  else renderBackgroundPubTask(task);
+  return submitPublishTask(task);
+}
+
+async function retryPubTask() {
+  if (!pubTask || (pubTask.state !== "submitting" && pubTask.state !== "preparing") ||
+      !pubTask.submitError) return;
+  return submitPublishTask(pubTask);
+}
+
+async function submitPublishTask(task) {
+  if (!currentPubTask(task) || task.inFlight || task.state === "running") return false;
+  task.inFlight = true;
+  task.submitError = null;
+  task.state = "submitting";
+  task.step = "正在提交…";
+  setCommandBusy(commandBusy);
+  renderPubTask();
+  if (task.mode === "form") renderPubFeedback(task);
+  else renderBackgroundPubTask(task);
+  const payload = Object.assign({}, task.body, {async: true, request_id: task.requestId});
+  const d = await api(task.path, payload);
+  task.inFlight = false;
+  if (!currentPubTask(task)) return false;
+  if (!d.ok) {
+    if (d.error && d.error.type === "network") {
+      task.submitError = d.error;
+      task.step = "连接中断，等待重试";
+      renderPubTask();
+      if (task.mode === "form") renderPubFeedback(task);
+      else renderBackgroundPubTask(task);
+      return false;
+    }
+    finishPubTask(task, "failed", d.error || {message: "发布任务未能启动"});
+    return false;
+  }
+  if (!d.data || !d.data.job) {
+    finishPubTask(task, "succeeded", null, d.data || {});
+    return true;
+  }
+  task.jobId = d.data.job;
+  task.state = "running";
+  task.step = "任务已启动";
+  setCommandBusy(commandBusy);
+  renderPubTask();
+  if (task.mode === "form") renderPubFeedback(task);
+  else renderBackgroundPubTask(task);
+  return pollPublish(task);
+}
+
+function currentPubTask(task) {
+  return !!task && !["succeeded", "failed", "lost", "cancelled"].includes(task.state);
+}
+
+async function pollPublish(task) {
+  const startedAt = Date.now();
+  let failures = 0;
+  while (currentPubTask(task)) {
+    const d = await api("/api/job?id=" + encodeURIComponent(task.jobId));
+    if (!currentPubTask(task)) return false;
+    if (!d.ok) {
+      const err = d.error || {};
+      if (err.type === "not_found") {
+        finishPubTask(task, "lost", {message: err.message || "任务状态已丢失",
+          hint: "控制台可能已重启；请检查应用状态后再决定是否重新发布。"});
+        return false;
+      }
+      failures += 1;
+      task.step = "连接中断，正在重连（" + failures + "）…";
+      renderPubTask();
+      if (task.mode === "form") showPubProgress(task);
+      else renderBackgroundPubTask(task);
+      await sleep(Math.min(1000 * Math.pow(2, failures - 1), 15000));
+      continue;
+    }
+    failures = 0;
+    if (Date.now() - startedAt > PUB_POLL_TIMEOUT_MS) {
+      finishPubTask(task, "failed", {message: "任务处理超时",
+        hint: "发布任务长时间没有完成；请检查应用状态后重试。"});
+      return false;
+    }
+    const job = d.data || {};
+    task.step = job.step || task.step;
+    task.steps = Array.isArray(job.steps) ? job.steps.slice() : task.steps;
+    task.done = !!job.done;
+    renderPubTask();
+    if (task.mode === "form") showPubProgress(task);
+    else renderBackgroundPubTask(task);
+    if (!job.done) {
+      await sleep(700);
+      continue;
+    }
+    if (job.ok) finishPubTask(task, "succeeded", null, job.result || {});
+    else finishPubTask(task, "failed", job.error || {message: "发布失败"});
+    return !!job.ok;
+  }
+  return false;
+}
+
+function finishPubTask(task, state, error, result) {
+  if (!currentPubTask(task)) return;
+  task.state = state;
+  task.error = error;
+  task.result = result || null;
+  task.inFlight = false;
+  if (pubTask === task) {
+    setCommandBusy(commandBusy);
+    renderPubTask();
+  }
+  if (state === "succeeded") {
+    if (task.mode === "form") pubDone(task, task.result || {});
+    else if (task.onSuccess) task.onSuccess(task.result || {}, task);
+  } else {
+    if (task.mode === "form") renderPubFeedback(task);
+    else {
+      renderBackgroundPubTask(task);
+      if (task.onError) task.onError(task.error || {}, task);
+    }
+  }
+}
+
+function renderBackgroundPubTask(task) {
+  if (task.state === "failed" || task.state === "lost") {
+    const err = task.error || {};
+    return addError(err.message || "任务失败", err.hint || "可查看应用状态后重试");
+  }
+  stageNote('<span class="sn-step">◌ ' + esc(task.label || "发布任务") + " · " +
+    esc(task.step || "处理中…") + "</span>");
+  announce(task.label + "，" + (task.step || "处理中"));
+}
+
+function renderPubFeedback(task) {
+  const btn = document.getElementById("pub-btn");
+  if (!btn || !task) return;
+  hidePubError();
+  const box = document.getElementById("pub-progress");
+  if (box) box.hidden = true;
+  btn.disabled = pubTaskBusy();
+  btn.textContent = task.tab === "project" ? "启动并发布"
+    : task.tab === "cloud" ? "上传并托管" : "发布";
+  if (task.state === "submitting" && task.submitError) {
+    pubFail(task.submitError, true);
+  } else if (task.state === "preparing" || task.state === "submitting" || task.state === "running") {
+    showPubProgress(task);
+    btn.textContent = task.state === "preparing" ? "正在读取文件…"
+      : task.state === "submitting" ? "正在提交…" : (task.step || "处理中…");
+  } else if (task.state === "failed" || task.state === "lost") {
+    pubFail(task.error || {message: "任务状态丢失"}, false);
+  }
 }
 
 function showPubProgress(job) {
   const box = document.getElementById("pub-progress");
   const steps = job.steps || [];
+  const wasHidden = box.hidden;
   document.getElementById("pub-step").textContent = job.step || "准备中…";
   box.hidden = false;
   box.classList.toggle("done", !!job.done);
-  // 头部已经显示当前步骤，列表只留走过的路径，避免同一句出现两遍
   const done = job.done ? steps : steps.slice(0, -1);
   document.getElementById("pub-steps").innerHTML = done.map(s =>
     '<li class="done">' + esc(s) + '</li>').join("");
-  revealFeedback(box);
+  if (wasHidden) revealFeedback(box);
 }
 function revealFeedback(box) {
   if (!box || box.hidden) return;
   try { box.scrollIntoView({block: "center", behavior: "smooth"}); } catch (e) {}
 }
-function pubFail(err) {
+function pubFail(err, submitRetry) {
   const btn = document.getElementById("pub-btn");
-  btn.disabled = false;
+  btn.disabled = pubTaskBusy();
   btn.textContent = pubTab === "project" ? "启动并发布" : pubTab === "cloud" ? "上传并托管" : "发布";
   const box = document.getElementById("pub-error");
   const msg = err && err.message ? err.message : "发布失败";
@@ -7274,49 +7731,22 @@ function pubFail(err) {
     ? '<button class="btn btn-sm" onclick="switchTab(\'project\')">去启动项目</button>' +
       '<button class="btn btn-sm" onclick="switchTab(\'port\');loadPublishOptions()">重新扫描</button>'
     : "";
+  const retry = submitRetry ? "retryPubTask()" : "doPublish()";
   box.innerHTML = '<div class="pe-title">' + esc(msg) + '</div>' +
     (hint ? '<div class="pe-hint">' + esc(hint) + '</div>' : "") +
-    '<div class="pe-actions"><button class="btn btn-sm btn-primary" onclick="doPublish()">重试</button>' + extra + '</div>';
+    '<div class="pe-actions"><button class="btn btn-sm btn-primary" onclick="' + retry + '">重试</button>' + extra + '</div>';
   box.hidden = false;
   document.getElementById("pub-progress").hidden = true;
   revealFeedback(box);
 }
-function pubDone(data) {
-  if (pubPoll) { clearInterval(pubPoll); pubPoll = null; }
-  // 口令只作为当次请求参数，成功后立即清空表单字段
+function pubDone(task, data) {
+  if (!task || task.state !== "succeeded" || task.mode !== "form") return;
   const pinEl = document.getElementById("in-pin");
   if (pinEl) pinEl.value = "";
   const entryId = data && (data.id || (data.entry && data.entry.id)) || null;
   stageBack();
-  toast("已发布：" + (data.share_url || data.url));
+  toast("已发布：" + (data.share_url || data.url || entryId || "完成"));
   stageAfterPublish(entryId, data);
-}
-function pollPublish(jobId, btn, spin) {
-  return new Promise(resolve => {
-    const tick = async () => {
-      const d = await api("/api/job?id=" + encodeURIComponent(jobId));
-      if (!d.ok) {
-        pubFail(d.error || {message: "任务状态丢失，请重试"});
-        return resolve(false);
-      }
-      const job = d.data;
-      showPubProgress(job);
-      if (!job.done) {
-        btn.innerHTML = spin + esc(job.step || "处理中…");
-        return;
-      }
-      if (pubPoll) { clearInterval(pubPoll); pubPoll = null; }
-      if (job.ok) {
-        pubDone(job.result || {});
-      } else {
-        pubFail(job.error || {message: "发布失败"});
-      }
-      resolve(!!job.ok);
-    };
-    if (pubPoll) clearInterval(pubPoll);
-    pubPoll = setInterval(tick, 600);
-    tick();
-  });
 }
 
 // ---------- 动作 ----------
@@ -7361,7 +7791,7 @@ function openUrl(url, entryId) {
 function openDrawer(id) {
   currentDrawerId = id;
   document.getElementById("drawer-mask").classList.add("show");
-  document.getElementById("drawer").classList.add("show");
+  openLayer("drawer", ".drawer-close");
   compatCache = null;
   loadCompat(id);
   loadTimeline(id);
@@ -7374,7 +7804,7 @@ function closeDrawer() {
   currentDrawerId = null;
   clearInterval(drawerTimer);
   document.getElementById("drawer-mask").classList.remove("show");
-  document.getElementById("drawer").classList.remove("show");
+  closeLayer("drawer");
   if (typeof tmFitSoon === "function") setTimeout(tmFitSoon, 260);
 }
 const TIMELINE_LABELS = {publish:"发布", restart:"重启", url_change:"换网址",
@@ -7408,6 +7838,8 @@ function setChartHours(h) {
   chartHours = h;
   document.getElementById("ct-24").classList.toggle("active", h === 24);
   document.getElementById("ct-168").classList.toggle("active", h === 168);
+  document.getElementById("ct-24").setAttribute("aria-pressed", h === 24 ? "true" : "false");
+  document.getElementById("ct-168").setAttribute("aria-pressed", h === 168 ? "true" : "false");
   loadDetail();
 }
 function loadDetail() {
@@ -7612,7 +8044,7 @@ async function loadDomain() {
     return;
   }
   if (!d.data.configured) {
-    body.innerHTML = '<div class="dm-step">✅ 已授权 <input class="dm-input" id="dm-domain" placeholder="例如 demo.你的域名.com">' +
+    body.innerHTML = '<div class="dm-step">✅ 已授权 <label class="sr-only" for="dm-domain">固定域名</label><input class="dm-input" id="dm-domain" placeholder="例如 demo.你的域名.com">' +
       '<button class="btn btn-sm btn-primary" id="dm-go" onclick="domainSetup()">启用固定域名</button></div>' +
       '<div class="d-hint">将自动创建命名隧道并写入 DNS 路由（约 10-30 秒）。启用后在应用详情里「绑定」。</div>';
     return;
@@ -7704,12 +8136,12 @@ async function savePin() {
 function askStop(id, name) {
   stopTarget = id;
   document.getElementById("stop-sub").textContent = "停止「" + name + "」后网址立即失效；若该应用由 panweb 启动，应用进程也会一并停止。";
-  document.getElementById("stop-overlay").classList.add("show");
+  openLayer("stop-overlay", "#stop-overlay .modal-foot .btn", document.activeElement);
 }
 async function doStop() {
   if (!stopTarget) return;
   const d = await api("/api/stop", {target: stopTarget});
-  document.getElementById("stop-overlay").classList.remove("show");
+  closeLayer("stop-overlay");
   if (!d.ok) {
     const err = d.error || {};
     toast(err.message || "停止失败", false);
@@ -7724,10 +8156,7 @@ async function doStop() {
 }
 document.getElementById("stop-btn").addEventListener("click", doStop);
 document.querySelectorAll(".overlay").forEach(ov =>
-  ov.addEventListener("click", e => { if (e.target === ov) ov.classList.remove("show"); }));
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") document.querySelectorAll(".overlay").forEach(ov => ov.classList.remove("show"));
-});
+  ov.addEventListener("click", e => { if (e.target === ov) closeLayer(ov.id); }));
 
 // ---------- 买断许可 ----------
 function licenseModeText(st) {
@@ -7806,12 +8235,11 @@ function openLicense() {
   renderLicense();
   const key = document.getElementById("license-key");
   if (key) key.value = "";
-  document.getElementById("license-overlay").classList.add("show");
-  setTimeout(() => { if (key) key.focus(); }, 120);
+  openLayer("license-overlay", "#license-activate", document.getElementById("license-btn"));
 }
 
 function closeLicense() {
-  document.getElementById("license-overlay").classList.remove("show");
+  closeLayer("license-overlay");
 }
 
 async function activateLicenseKey() {
@@ -7902,8 +8330,11 @@ function switchPage(page) {
   fx.page(page);
   document.querySelectorAll(".page").forEach(x =>
     x.classList.toggle("show", x.id === "page-" + page));
-  document.querySelectorAll("[data-page]").forEach(x =>
-    x.classList.toggle("active", x.dataset.page === page));
+  document.querySelectorAll("[data-page]").forEach(x => {
+    x.classList.toggle("active", x.dataset.page === page);
+    if (x.dataset.page === page) x.setAttribute("aria-current", "page");
+    else x.removeAttribute("aria-current");
+  });
   document.getElementById("page-title").textContent = PAGE_META[page][0];
   updateSub();
   document.getElementById("topbar-pub").style.display = page === "agents" ? "none" : "";
@@ -8130,23 +8561,33 @@ function paletteCommands() {
   });
   return cmds;
 }
+function closeKz() {
+  closeLayer("kz-overlay");
+  const input = document.getElementById("kz-input");
+  input.setAttribute("aria-expanded", "false");
+  input.removeAttribute("aria-activedescendant");
+}
 function toggleKz() {
   const ov = document.getElementById("kz-overlay");
   const show = !ov.classList.contains("show");
-  ov.classList.toggle("show", show);
-  if (show) {
-    document.getElementById("kz-input").value = "";
-    renderKz("");
-    setTimeout(() => document.getElementById("kz-input").focus(), 80);
-  }
+  if (!show) { closeKz(); return; }
+  document.getElementById("kz-input").value = "";
+  openLayer("kz-overlay", "#kz-input");
+  renderKz("");
 }
 function renderKz(q) {
   kzItems = paletteCommands().filter(c => !q || (c.t + c.k).toLowerCase().includes(q.toLowerCase()));
   kzSel = 0;
   document.getElementById("kz-list").innerHTML = kzItems.map((c, i) =>
-    '<div class="kz-item' + (i === 0 ? " sel" : "") + '" data-i="' + i + '">' +
-    esc(c.t) + '<span class="k">' + esc(c.k) + '</span></div>').join("")
+    '<button type="button" class="kz-item' + (i === 0 ? " sel" : "") +
+    '" id="kz-item-' + i + '" data-i="' + i + '" role="option" tabindex="-1" ' +
+    'aria-selected="' + (i === 0) + '">' +
+    esc(c.t) + '<span class="k">' + esc(c.k) + '</span></button>').join("")
     || '<div class="feed-empty">没有匹配的命令</div>';
+  const input = document.getElementById("kz-input");
+  input.setAttribute("aria-expanded", "true");
+  if (kzItems.length) input.setAttribute("aria-activedescendant", "kz-item-0");
+  else input.removeAttribute("aria-activedescendant");
 }
 document.addEventListener("keydown", e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -8165,7 +8606,6 @@ document.addEventListener("keydown", e => {
     return;
   }
   if (e.key === "Escape") {
-    document.querySelectorAll(".overlay.show").forEach(o => o.classList.remove("show"));
     if (typeof notifyPanelClose === "function") notifyPanelClose();
     if (typeof closeDrawer === "function") closeDrawer();
     if (typeof closeDrawers === "function") closeDrawers();
@@ -8175,17 +8615,22 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     kzSel = Math.max(0, Math.min(kzItems.length - 1, kzSel + (e.key === "ArrowDown" ? 1 : -1)));
-    document.querySelectorAll(".kz-item").forEach((el, i) => el.classList.toggle("sel", i === kzSel));
+    document.querySelectorAll(".kz-item").forEach((el, i) => {
+      el.classList.toggle("sel", i === kzSel);
+      el.setAttribute("aria-selected", i === kzSel ? "true" : "false");
+    });
+    const input = document.getElementById("kz-input");
+    if (kzItems.length) input.setAttribute("aria-activedescendant", "kz-item-" + kzSel);
   }
   if (e.key === "Enter" && kzItems[kzSel]) {
-    ov.classList.remove("show");
+    closeKz();
     kzItems[kzSel].f();
   }
 });
 document.getElementById("kz-input").addEventListener("input", e => renderKz(e.target.value));
 document.getElementById("kz-list").addEventListener("click", e => {
   const item = e.target.closest(".kz-item");
-  if (item) { document.getElementById("kz-overlay").classList.remove("show"); kzItems[+item.dataset.i].f(); }
+  if (item) { closeKz(); kzItems[+item.dataset.i].f(); }
 });
 
 // ---------- 自检结论与上游兼容（访客视角能不能打开） ----------
@@ -8302,7 +8747,8 @@ function renderAuthFields() {
     const secret = f[2] === "password";
     const val = secret ? "" : (same ? (auth.user || auth.name || "") : "");
     const ph = secret && same ? "已保存 · 要改就填新值" : (val || f[1]);
-    return '<div class="d-field" style="margin-top:7px"><input type="' + f[2] +
+    return '<div class="d-field" style="margin-top:7px"><label class="sr-only" for="dw-auth-' + i + '">' +
+      esc(f[0]) + '</label><input type="' + f[2] +
       '" id="dw-auth-' + i + '" value="' + esc(val) + '" placeholder="' + esc(ph) +
       '" autocomplete="off" spellcheck="false"></div>';
   }).join("") +
@@ -8685,11 +9131,11 @@ function fkGoUp() { if (fkParent) fkLoad(fkParent); }
 function openFolderPicker(inputId) {
   fkTarget = inputId;
   const current = (document.getElementById(inputId).value || "").trim();
-  document.getElementById("folder-overlay").classList.add("show");
+  openLayer("folder-overlay", "#fk-up", document.getElementById(inputId));
   fkLoad(current);
 }
 
-function fkClose() { document.getElementById("folder-overlay").classList.remove("show"); }
+function fkClose() { closeLayer("folder-overlay"); }
 
 function fkChoose() {
   if (!fkTarget || !fkPath) return toast("先翻到一个目录", false);

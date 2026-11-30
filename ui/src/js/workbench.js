@@ -151,15 +151,14 @@ function renderAssetList() {
       ? (x.snapshot ? (a.expires_text || "") : (a.expires_at ? fmtRemain(a.expires_at) : ""))
       : "";
     const active = x.id === selectedAssetId ? " active" : "";
-    return '<div class="asset-item' + active + '" data-id="' + esc(x.id) + '" role="button" ' +
-      'tabindex="0" onclick="selectAsset(' + jsq(x.id) + ')" ' +
-      'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();selectAsset(' + jsq(x.id) + ')}">' +
+    return '<button type="button" class="asset-item' + active + '" data-id="' + esc(x.id) + '" ' +
+      'aria-pressed="' + (active ? "true" : "false") + '" onclick="selectAsset(' + jsq(x.id) + ')">' +
       '<span class="asset-dot ' + st + '"></span>' +
       '<span class="asset-body"><span class="asset-name">' + esc(a.title || a.name) + '</span>' +
       '<span class="asset-meta"><span class="asset-state ' + st + '">' + statusText(st) + '</span>' +
       '<span>' + esc(lifecycleText(a, x.hosted, x.snapshot)) + '</span><span>' +
       esc(exp) + '</span></span></span>' +
-      '<span class="asset-pv">' + esc(pv) + '</span></div>';
+      '<span class="asset-pv">' + esc(pv) + '</span></button>';
   }).join("");
 }
 
@@ -167,12 +166,17 @@ function selectAsset(id) {
   if (!findAsset(id)) return;
   selectedAssetId = id;
   globalPreview = false;
+  const hadFocus = document.activeElement && document.activeElement.classList.contains("asset-item");
   localStorage.setItem("panweb-selected", id);
   if (typeof stageResetToPreview === "function") stageResetToPreview();
   renderAssetList();
   loadAssetTimeline(id);
   if (typeof renderViz === "function") renderViz();
   if (typeof renderStage === "function") renderStage();
+  if (hadFocus) {
+    const next = document.querySelector('.asset-item[data-id="' + CSS.escape(id) + '"]');
+    if (next) next.focus({preventScroll: true});
+  }
 }
 
 function timelineLabel(type) { return EVENT_LABELS[type] || type; }
@@ -342,15 +346,19 @@ async function scanPorts(target) {
 function openRail() {
   document.body.classList.remove("viz-open");
   document.body.classList.add("rail-open");
+  openLayer("asset-rail", "#rail-close", document.getElementById("assets-toggle"));
   if (typeof tmFitSoon === "function") setTimeout(tmFitSoon, 260);
 }
 function openViz() {
   document.body.classList.remove("rail-open");
   document.body.classList.add("viz-open");
+  openLayer("viz-rail", "#viz-close", document.getElementById("viz-toggle"));
   if (typeof tmFitSoon === "function") setTimeout(tmFitSoon, 260);
 }
 function closeDrawers() {
   document.body.classList.remove("rail-open", "viz-open");
+  closeLayer("asset-rail");
+  closeLayer("viz-rail");
   if (typeof tmFitSoon === "function") setTimeout(tmFitSoon, 260);
 }
 document.getElementById("asset-search").addEventListener("input", renderAssetList);

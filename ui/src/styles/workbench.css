@@ -69,6 +69,12 @@
 @media (max-width: 900px) {
   .guide-card { margin: 10px 12px 0; padding: 12px; }
   .rail-filters { padding-bottom: 6px; }
-  .rail-filter { min-height: 30px; font-size: 10px; }
+  .rail-filter { min-height: 48px; font-size: 10px; }
   .dep-actions { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .btn, .ctab, .fk-chip, .fk-row, .ag-btn, .say, .tm-pill, .tm-tab,
+  .tm-chip, .rail-collapse, .rail-mini, .drawer-close, .drawer-x,
+  .dep-cp, .dep-group-btn, .dep-act-row .btn, .dep-qr-actions .btn,
+  .dep-link .btn, .rail-empty-actions .btn { min-height: 48px; }
+  .dep-pin-row input, .tm-bar input { min-height: 48px; font-size: 16px; }
+  .d-field input, .d-field select, .field-inline input { font-size: 16px; }
 }

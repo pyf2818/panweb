@@ -42,11 +42,11 @@ function fkGoUp() { if (fkParent) fkLoad(fkParent); }
 function openFolderPicker(inputId) {
   fkTarget = inputId;
   const current = (document.getElementById(inputId).value || "").trim();
-  document.getElementById("folder-overlay").classList.add("show");
+  openLayer("folder-overlay", "#fk-up", document.getElementById(inputId));
   fkLoad(current);
 }
 
-function fkClose() { document.getElementById("folder-overlay").classList.remove("show"); }
+function fkClose() { closeLayer("folder-overlay"); }
 
 function fkChoose() {
   if (!fkTarget || !fkPath) return toast("先翻到一个目录", false);

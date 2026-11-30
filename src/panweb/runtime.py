@@ -9,7 +9,7 @@ import sys
 import time
 import zipfile
 
-PANWEB_VERSION = "1.6.0"
+PANWEB_VERSION = "1.6.1"
 STARTED_AT = time.time()
 
 HOME_DIR = os.path.expanduser("~/.panweb")
@@ -36,6 +36,7 @@ MAX_UPLOAD_BYTES = 40 * 1024 * 1024
 # 公网反向代理直接面对任意访客，请求体和 WebSocket 握手的响应头都要有上限，
 # 否则一个超大 POST 就能把代理进程的内存吃满。
 MAX_PROXY_BODY = 64 * 1024 * 1024
+PROXY_BODY_TIMEOUT = 30
 MAX_WS_HEAD = 64 * 1024
 
 UNSAFE_PAGE_ROOTS = ("/", "/etc", "/private", "/System", "/Library",
@@ -97,6 +98,21 @@ RISKY_PORTS = {
     5432: "PostgreSQL 数据库（绝不应该公开）",
     6379: "Redis（绝不应该公开）",
     27017: "MongoDB（绝不应该公开）",
+}
+
+# 门禁分类：database 一律拒绝，confirm 需要显式确认。进程名黑名单用于
+# 改端口后绕过端口表的情形；名称与端口表命中任一即触发。
+RISK_CATEGORY_BY_PORT = {
+    11434: "confirm", 8188: "confirm", 12393: "confirm", 7860: "confirm",
+    3306: "database", 5432: "database", 6379: "database", 27017: "database",
+}
+DATABASE_PROCESSES = {
+    "mysqld", "mariadbd", "mysql", "postgres", "postgresql", "redis-server",
+    "redis", "mongod", "mongodb", "memcached", "clickhouse-server",
+    "cassandra", "elasticsearch",
+}
+CONFIRM_PROCESSES = {
+    "ollama", "comfyui", "comfy", "gradio",
 }
 
 

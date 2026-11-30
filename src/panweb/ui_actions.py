@@ -3,7 +3,9 @@
 只读路由在 ``ui_get``，预览解析在 ``ui_preview``；这里保留 ``handle_get``
 的再导出，调用方与既有测试无需改动导入路径。
 """
+import hashlib
 import os
+import re
 import signal
 import threading
 import time
@@ -25,6 +27,7 @@ from .menubar import core_install_menubar
 from .models import entry_share_url
 from .publish import (core_pages, core_publish, core_run, core_set_pin,
                       load_publish_defaults, normalize_desc)
+from .publish_support import risk_gate
 from .share import new_share_token
 from .store import (json_lock, load_domain, load_meta, load_state,
                     log_activity, save_meta, save_state, state_lock)
@@ -36,11 +39,44 @@ from .ui_get import handle_get  # noqa: F401 - 调用方沿用 ui_actions.handle
 from .update import core_update_apply
 
 
+def _job_target(kind, body):
+    if kind == "publish":
+        port = body.get("port")
+        return "port:{}".format(port) if port else "auto-port"
+    if kind == "host-upload":
+        files = body.get("files") or []
+        signatures = []
+        for item in files:
+            if not isinstance(item, dict):
+                continue
+            content = item.get("content_b64") or ""
+            digest = hashlib.sha256(content.encode("ascii", "replace")).hexdigest()[:12]
+            signatures.append("%s:%d:%s" % (item.get("path") or "",
+                                            len(content), digest))
+        return "upload:%s:%s" % (body.get("name") or "",
+                                 ",".join(sorted(signatures)))
+    if kind in ("host", "host-redeploy"):
+        return body.get("name") or _canonical_folder(body.get("path"))
+    return _canonical_folder(body.get("folder"))
+
+
+def _canonical_folder(folder):
+    if not folder:
+        return None
+    return os.path.normcase(os.path.realpath(os.path.abspath(
+        os.path.expanduser(str(folder)))))
+
+
 def _run_or_job(handler, body, kind, fn):
     """慢动作可以异步跑：返回 job id，前端轮询拿步骤与结果。"""
     if body.get("async"):
-        target = body.get("port") or body.get("folder")
-        job_id = jobs.start(kind, fn, key=target)
+        request_id = body.get("request_id")
+        if request_id is not None and (not isinstance(request_id, str) or
+                                       not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", request_id)):
+            return handler.send_json({"ok": False, "error": {
+                "type": "invalid_argument", "message": "request_id 格式不合法"}}) or True
+        job_id = jobs.start(kind, fn, key=_job_target(kind, body),
+                            request_id=request_id)
         return handler.send_json({"ok": True, "data": {
             "job": job_id, "kind": kind}}) or True
     return handler.send_json({"ok": True, "data": fn(None)}) or True
@@ -54,11 +90,20 @@ def handle_post(handler, path, body):
                                       "error": parsed["error"]}) or True
         return handler.send_json({"ok": True, "data": parsed}) or True
     if path == "/api/publish":
+        port = body.get("port")
+        verdict = risk_gate(int(port)) if str(port or "").isdigit() else \
+            {"blocked": False}
+        if verdict.get("blocked") and (
+                verdict.get("category") == "database" or
+                not body.get("risk_ack")):
+            return handler.send_json({"ok": False, "error": {
+                "type": "risky_port", "message": verdict["reason"],
+                "hint": "请在发布表单勾选「我了解风险」后再试"}}) or True
         return _run_or_job(handler, body, "publish", lambda progress: core_publish(
             body.get("port"), body.get("name"), pin=body.get("pin"),
             expires=body.get("expires"), share=bool(body.get("share")),
             progress=progress, title=body.get("title"),
-            desc=body.get("desc"))) or True
+            desc=body.get("desc"), ack=bool(body.get("risk_ack")))) or True
     if path == "/api/pages":
         return _run_or_job(handler, body, "pages", lambda progress: core_pages(
             body.get("folder"), body.get("name"), pin=body.get("pin"),
@@ -69,7 +114,8 @@ def handle_post(handler, path, body):
             body.get("folder"), body.get("name"),
             share=bool(body.get("share")), pin=body.get("pin"),
             expires=body.get("expires"), progress=progress,
-            title=body.get("title"), desc=body.get("desc"))) or True
+            title=body.get("title"), desc=body.get("desc"),
+            ack=bool(body.get("risk_ack")))) or True
     if path == "/api/stop":
         stopped = core_stop(body.get("target") or "all")
         return handler.send_json({"ok": True, "data": {
@@ -174,14 +220,14 @@ def handle_post(handler, path, body):
     if path == "/api/recover":
         return _recover(handler) or True
     if path == "/api/host":
-        return handler.send_json({"ok": True, "data": core_host(
-            body.get("path"), body.get("name"))}) or True
+        return _run_or_job(handler, body, "host", lambda progress: core_host(
+            body.get("path"), body.get("name"))) or True
     if path == "/api/host-upload":
-        return handler.send_json({"ok": True, "data": core_host(
-            None, body.get("name"), files=body.get("files"))}) or True
+        return _run_or_job(handler, body, "host-upload", lambda progress: core_host(
+            None, body.get("name"), files=body.get("files"))) or True
     if path == "/api/host-redeploy":
-        return handler.send_json({"ok": True, "data": core_host_redeploy(
-            body.get("name"))}) or True
+        return _run_or_job(handler, body, "host-redeploy", lambda progress: core_host_redeploy(
+            body.get("name"))) or True
     if path == "/api/shutdown":
         log_activity("ui", "控制台已停止（页面操作）")
         threading.Timer(0.6, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()

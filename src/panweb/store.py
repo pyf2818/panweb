@@ -229,13 +229,15 @@ def load_state():
     except FileNotFoundError:
         return []
     except ValueError as e:
-        return _quarantine_state(e)
+        _quarantine_state(e)
+        return []
     except OSError as e:
         _STATE_ISSUE = {"home": runtime.HOME_DIR, "path": runtime.STATE_FILE,
                         "message": "状态文件无法读取：%s" % e}
         return []
     entries = _entries_from_raw(data)
     if entries is None:
+        _quarantine_state(ValueError("状态结构不合法：entries 必须是数组"))
         return []
     _backup_legacy_state(data)
     return migrate_entries(entries)
@@ -245,6 +247,10 @@ def _quarantine_state(error):
     global _STATE_ISSUE
     stamp = time.strftime("%Y%m%d-%H%M%S")
     backup = "%s.corrupt-%s" % (runtime.STATE_FILE, stamp)
+    suffix = 1
+    while os.path.exists(backup):
+        backup = "%s.corrupt-%s-%d" % (runtime.STATE_FILE, stamp, suffix)
+        suffix += 1
     try:
         os.replace(runtime.STATE_FILE, backup)
     except OSError:
@@ -259,7 +265,7 @@ def _quarantine_state(error):
                      "；发布进程可能仍在运行，确认后可用 panweb stop all 清理")
     except (OSError, ValueError):
         pass
-    return []
+    return bool(backup)
 
 
 def save_state(entries):
@@ -267,7 +273,16 @@ def save_state(entries):
     try:
         with open(runtime.STATE_FILE, "r", encoding="utf-8") as f:
             existing = json.load(f)
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        existing = None
+    except ValueError as e:
+        if not _quarantine_state(e):
+            raise OSError("状态文件损坏且无法备份，已取消覆盖：%s" % runtime.STATE_FILE) from e
+        existing = None
+    if existing is not None and _entries_from_raw(existing) is None:
+        error = ValueError("状态结构不合法：entries 必须是数组")
+        if not _quarantine_state(error):
+            raise OSError("状态文件损坏且无法备份，已取消覆盖：%s" % runtime.STATE_FILE)
         existing = None
     if existing is not None:
         extras = _top_extras(existing)

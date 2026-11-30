@@ -112,7 +112,8 @@ function renderAuthFields() {
     const secret = f[2] === "password";
     const val = secret ? "" : (same ? (auth.user || auth.name || "") : "");
     const ph = secret && same ? "已保存 · 要改就填新值" : (val || f[1]);
-    return '<div class="d-field" style="margin-top:7px"><input type="' + f[2] +
+    return '<div class="d-field" style="margin-top:7px"><label class="sr-only" for="dw-auth-' + i + '">' +
+      esc(f[0]) + '</label><input type="' + f[2] +
       '" id="dw-auth-' + i + '" value="' + esc(val) + '" placeholder="' + esc(ph) +
       '" autocomplete="off" spellcheck="false"></div>';
   }).join("") +

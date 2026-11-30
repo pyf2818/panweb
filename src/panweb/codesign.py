@@ -56,45 +56,87 @@ def _entitlements_file():
     return path
 
 
-def sign(target, sign_id=None):
-    """签名一个 .app 或 .dmg。没配身份时用 ad-hoc（-），并如实回报。"""
-    sign_id = sign_id or identity()
-    adhoc = not sign_id
-    who = "-" if adhoc else sign_id
-    steps = []
-    if not adhoc and target.endswith(".app"):
-        # 先里后外：--deep 已被苹果废弃，且我们的包结构本来就很简单
-        inner = [os.path.join(target, "Contents", "MacOS", "panweb-launcher"),
-                 os.path.join(target, "Contents", "Resources", "cloudflared")]
-        for path in inner:
-            if os.path.exists(path):
-                ok, err = _run(["codesign", "--force", "--timestamp",
-                                "--options", "runtime", "-s", who, path])
-                steps.append({"target": os.path.basename(path), "ok": ok,
-                              "error": err or None})
-                if not ok:
-                    return {"signed": False, "identity": who, "ad_hoc": adhoc,
-                            "steps": steps,
-                            "message": "内层签名失败，外层不再签"}
+MACHO_MAGIC = {
+    b"\xfe\xed\xfa\xce": 4, b"\xce\xfa\xed\xfe": 4,
+    b"\xfe\xed\xfa\xcf": 4, b"\xcf\xfa\xed\xfe": 4,
+    b"\xca\xfe\xba\xbe": 4, b"\xbe\xba\xfe\xca": 4,
+    b"\xca\xfe\xba\xbf": 4, b"\xbf\xba\xfe\xca": 4,
+}
+
+
+def is_macho(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read(4) in MACHO_MAGIC
+    except OSError:
+        return False
+
+
+def signable_files(app):
+    """从里到外列出 Mach-O 与脚本；不依赖已废弃的 codesign --deep。"""
+    res = os.path.join(app, "Contents", "Resources")
+    files = []
+    for base in (os.path.join(res, "python", "lib"),
+                 os.path.join(res, "third_party")):
+        for current, dirs, names in os.walk(base):
+            dirs[:] = sorted(d for d in dirs if not d.startswith("._"))
+            for name in sorted(names):
+                if name.startswith("._"):
+                    continue
+                path = os.path.join(current, name)
+                if not os.path.islink(path) and is_macho(path):
+                    files.append(path)
+    binaries = [os.path.join(res, "python", "bin", "python3.11"),
+                os.path.join(app, "Contents", "MacOS", "panweb-launcher"),
+                os.path.join(res, "cloudflared")]
+    files.extend(p for p in binaries if os.path.isfile(p))
+    return files
+
+
+def _sign_step(who, path, adhoc, steps, hardened=False, label=None):
     argv = ["codesign", "--force", "--timestamp", "-s", who]
     ent = None
     if not adhoc:
         argv += ["--options", "runtime"]
-        ent = _entitlements_file()
-        argv += ["--entitlements", ent]
-    argv.append(target)
+        if hardened:
+            ent = _entitlements_file()
+            argv += ["--entitlements", ent]
+    argv.append(path)
     ok, err = _run(argv)
     if ent:
         try:
             os.remove(ent)
         except OSError:
             pass
-    if not ok and adhoc:
-        # ad-hoc 失败（比如没有 codesign）不能把整个构建搞崩，如实记下来
-        return {"signed": False, "identity": who, "ad_hoc": True,
+    steps.append({"target": label or os.path.basename(path), "ok": ok,
+                  "error": None if ok else (err or None)})
+    return ok, err
+
+
+def sign(target, sign_id=None):
+    """签名一个 .app 或 .dmg。没配身份时用 ad-hoc（-），并如实回报。"""
+    sign_id = sign_id or identity()
+    adhoc = not sign_id
+    who = "-" if adhoc else sign_id
+    steps = []
+    if target.endswith(".app"):
+        for path in signable_files(target):
+            hardened = path.endswith(("panweb-launcher", "python3.11", "cloudflared"))
+            ok, err = _sign_step(who, path, adhoc, steps, hardened)
+            if not ok:
+                return {"signed": False, "identity": who, "ad_hoc": adhoc,
+                        "steps": steps,
+                        "message": "内层签名失败：%s" % err[-400:]}
+    ok, err = _sign_step(who, target, adhoc, steps, True)
+    if not ok:
+        return {"signed": False, "identity": who, "ad_hoc": adhoc,
                 "steps": steps, "message": err[-400:]}
-    return {"signed": ok, "identity": who, "ad_hoc": adhoc, "steps": steps,
-            "message": None if ok else err[-400:]}
+    verify, error = _run(["codesign", "--verify", "--strict", target])
+    if not verify:
+        return {"signed": False, "identity": who, "ad_hoc": adhoc,
+                "steps": steps, "message": "签名验证失败：%s" % error[-400:]}
+    return {"signed": True, "identity": who, "ad_hoc": adhoc, "steps": steps,
+            "message": None}
 
 
 def describe(result):
@@ -120,6 +162,9 @@ def notarize(target):
     ok, out = _run(["xcrun", "spctl", "--assess", "-vvv", "--type", "open",
                     target], timeout=120)
     verdict = out[-400:]
+    if not ok:
+        return {"notarized": False, "assess": verdict,
+                "message": "公证后安全评估失败：%s" % verdict}
     ok2, out2 = _run(["xcrun", "stapler", "staple", target], timeout=120)
     return {"notarized": ok2, "assess": verdict,
             "message": None if ok2 else "装订失败：%s" % out2[-400:]}

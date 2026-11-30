@@ -82,11 +82,11 @@ class AssetTests(unittest.TestCase):
         self.assertEqual(got["name"], "panweb-9.9.9-x86_64.dmg")
         self.assertEqual(got["kind"], "dmg")
 
-    def test_any_dmg_when_no_arch_hit(self):
+    def test_no_cross_arch_dmg_fallback(self):
         with mock.patch.object(update.platform, "machine",
                                return_value="arm64"):
             got = update.pick_asset(release(names=("panweb-9.9.9-x86_64.dmg",)))
-        self.assertEqual(got["name"], "panweb-9.9.9-x86_64.dmg")
+        self.assertIsNone(got)
 
     def test_fallback_to_pyz(self):
         got = update.pick_asset({"assets": [

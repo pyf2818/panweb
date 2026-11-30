@@ -1,6 +1,8 @@
 """远程自检的探测与结论翻译：不联网也能验证"看到什么 → 说什么"。"""
+import os
 import unittest
 import urllib.request
+from unittest import mock
 
 from helpers import (PUBLIC_HOST, GOOD_PAGE, LOGIN_PAGE, AlwaysForbidden,
                      FakeApp, HostGate, free_port, serve, stop_server)
@@ -26,14 +28,17 @@ class ProxyBypassTests(unittest.TestCase):
                     "http://[::1]:8080/"):
             self.assertTrue(healthcheck._is_local_url(url), url)
         self.assertFalse(healthcheck._is_local_url("https://example.com/"))
+        self.assertFalse(healthcheck._is_local_url("http://127.attacker.example/"))
 
     def test_local_opener_disables_proxy_and_public_keeps_default(self):
         local = healthcheck._opener("http://127.0.0.1:8000/")
         self.assertFalse([h for h in local.handlers
                           if isinstance(h, urllib.request.ProxyHandler)])
-        public = healthcheck._opener("https://example.com/")
-        self.assertTrue([h for h in public.handlers
-                         if isinstance(h, urllib.request.ProxyHandler)])
+        with mock.patch.dict(os.environ, {"http_proxy": "http://proxy.test:3128",
+                                          "https_proxy": "http://proxy.test:3128"}):
+            public = healthcheck._opener("https://example.com/")
+            self.assertTrue([h for h in public.handlers
+                             if isinstance(h, urllib.request.ProxyHandler)])
 
 
 class DiagnoseTests(unittest.TestCase):

@@ -61,8 +61,11 @@ function switchPage(page) {
   fx.page(page);
   document.querySelectorAll(".page").forEach(x =>
     x.classList.toggle("show", x.id === "page-" + page));
-  document.querySelectorAll("[data-page]").forEach(x =>
-    x.classList.toggle("active", x.dataset.page === page));
+  document.querySelectorAll("[data-page]").forEach(x => {
+    x.classList.toggle("active", x.dataset.page === page);
+    if (x.dataset.page === page) x.setAttribute("aria-current", "page");
+    else x.removeAttribute("aria-current");
+  });
   document.getElementById("page-title").textContent = PAGE_META[page][0];
   updateSub();
   document.getElementById("topbar-pub").style.display = page === "agents" ? "none" : "";
@@ -289,23 +292,33 @@ function paletteCommands() {
   });
   return cmds;
 }
+function closeKz() {
+  closeLayer("kz-overlay");
+  const input = document.getElementById("kz-input");
+  input.setAttribute("aria-expanded", "false");
+  input.removeAttribute("aria-activedescendant");
+}
 function toggleKz() {
   const ov = document.getElementById("kz-overlay");
   const show = !ov.classList.contains("show");
-  ov.classList.toggle("show", show);
-  if (show) {
-    document.getElementById("kz-input").value = "";
-    renderKz("");
-    setTimeout(() => document.getElementById("kz-input").focus(), 80);
-  }
+  if (!show) { closeKz(); return; }
+  document.getElementById("kz-input").value = "";
+  openLayer("kz-overlay", "#kz-input");
+  renderKz("");
 }
 function renderKz(q) {
   kzItems = paletteCommands().filter(c => !q || (c.t + c.k).toLowerCase().includes(q.toLowerCase()));
   kzSel = 0;
   document.getElementById("kz-list").innerHTML = kzItems.map((c, i) =>
-    '<div class="kz-item' + (i === 0 ? " sel" : "") + '" data-i="' + i + '">' +
-    esc(c.t) + '<span class="k">' + esc(c.k) + '</span></div>').join("")
+    '<button type="button" class="kz-item' + (i === 0 ? " sel" : "") +
+    '" id="kz-item-' + i + '" data-i="' + i + '" role="option" tabindex="-1" ' +
+    'aria-selected="' + (i === 0) + '">' +
+    esc(c.t) + '<span class="k">' + esc(c.k) + '</span></button>').join("")
     || '<div class="feed-empty">没有匹配的命令</div>';
+  const input = document.getElementById("kz-input");
+  input.setAttribute("aria-expanded", "true");
+  if (kzItems.length) input.setAttribute("aria-activedescendant", "kz-item-0");
+  else input.removeAttribute("aria-activedescendant");
 }
 document.addEventListener("keydown", e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -324,7 +337,6 @@ document.addEventListener("keydown", e => {
     return;
   }
   if (e.key === "Escape") {
-    document.querySelectorAll(".overlay.show").forEach(o => o.classList.remove("show"));
     if (typeof notifyPanelClose === "function") notifyPanelClose();
     if (typeof closeDrawer === "function") closeDrawer();
     if (typeof closeDrawers === "function") closeDrawers();
@@ -334,16 +346,21 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     kzSel = Math.max(0, Math.min(kzItems.length - 1, kzSel + (e.key === "ArrowDown" ? 1 : -1)));
-    document.querySelectorAll(".kz-item").forEach((el, i) => el.classList.toggle("sel", i === kzSel));
+    document.querySelectorAll(".kz-item").forEach((el, i) => {
+      el.classList.toggle("sel", i === kzSel);
+      el.setAttribute("aria-selected", i === kzSel ? "true" : "false");
+    });
+    const input = document.getElementById("kz-input");
+    if (kzItems.length) input.setAttribute("aria-activedescendant", "kz-item-" + kzSel);
   }
   if (e.key === "Enter" && kzItems[kzSel]) {
-    ov.classList.remove("show");
+    closeKz();
     kzItems[kzSel].f();
   }
 });
 document.getElementById("kz-input").addEventListener("input", e => renderKz(e.target.value));
 document.getElementById("kz-list").addEventListener("click", e => {
   const item = e.target.closest(".kz-item");
-  if (item) { document.getElementById("kz-overlay").classList.remove("show"); kzItems[+item.dataset.i].f(); }
+  if (item) { closeKz(); kzItems[+item.dataset.i].f(); }
 });
 

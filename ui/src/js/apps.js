@@ -40,7 +40,7 @@ function openUrl(url, entryId) {
 function openDrawer(id) {
   currentDrawerId = id;
   document.getElementById("drawer-mask").classList.add("show");
-  document.getElementById("drawer").classList.add("show");
+  openLayer("drawer", ".drawer-close");
   compatCache = null;
   loadCompat(id);
   loadTimeline(id);
@@ -53,7 +53,7 @@ function closeDrawer() {
   currentDrawerId = null;
   clearInterval(drawerTimer);
   document.getElementById("drawer-mask").classList.remove("show");
-  document.getElementById("drawer").classList.remove("show");
+  closeLayer("drawer");
   if (typeof tmFitSoon === "function") setTimeout(tmFitSoon, 260);
 }
 const TIMELINE_LABELS = {publish:"发布", restart:"重启", url_change:"换网址",
@@ -87,6 +87,8 @@ function setChartHours(h) {
   chartHours = h;
   document.getElementById("ct-24").classList.toggle("active", h === 24);
   document.getElementById("ct-168").classList.toggle("active", h === 168);
+  document.getElementById("ct-24").setAttribute("aria-pressed", h === 24 ? "true" : "false");
+  document.getElementById("ct-168").setAttribute("aria-pressed", h === 168 ? "true" : "false");
   loadDetail();
 }
 function loadDetail() {

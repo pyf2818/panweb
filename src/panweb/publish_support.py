@@ -1,5 +1,7 @@
 """发布前的探测与守卫：挑选端口、拒绝内部端口、从日志嗅探端口。"""
+import os
 import re
+import subprocess
 
 from . import runtime
 from .errors import PanwebError
@@ -41,6 +43,90 @@ def pick_port(progress=None):
 
 def is_risky_port(port):
     return runtime.RISKY_PORTS.get(port)
+
+
+def process_name(pid):
+    """复用 discovery 的 ps 方式取进程名；取不到时返回 None（不阻断发布）。"""
+    if not pid:
+        return None
+    try:
+        name = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "comm="],
+            capture_output=True, text=True, timeout=5).stdout.strip()
+    except Exception:  # noqa: BLE001
+        return None
+    return os.path.basename(name) if name else None
+
+
+def _process_category(port, pid, process):
+    """进程名兜底：覆盖改端口后绕开端口表的数据库与 AI 服务。"""
+    name = (process or "").strip().lower()
+    if not name:
+        if not pid and port:
+            from .processes import listening_ports
+            try:
+                for cand_port, cand_pid in listening_ports():
+                    if cand_port == port:
+                        pid = cand_pid
+                        break
+            except Exception:  # noqa: BLE001  探测失败不阻断发布
+                pass
+        name = (process_name(pid) or "").lower()
+    base = os.path.basename(name)
+    if base in runtime.DATABASE_PROCESSES or any(
+            base.startswith(p) for p in ("mysqld", "postgres", "redis-server",
+                                         "mongod")):
+        return "database", name
+    if base in runtime.CONFIRM_PROCESSES or any(
+            base.startswith(p) for p in ("ollama", "comfyui", "gradio")):
+        return "confirm", name
+    return None, name
+
+
+def risk_gate(port=None, pid=None, process=None, ack=False):
+    """返回统一的门禁判定；调用方依据 ``blocked`` 决定是否拒绝发布。
+
+    ``ack`` 是唯一确认入口（CLI/JSON 指令/Agent/MCP 均传 True 表示显式确认）。
+    database 类无论端口表或进程名命中都不可放行；confirm 类必须 ``ack``。
+    返回 ``{"blocked": bool, "category": str|None, "label": str|None,
+             "reason": str|None, "ack_required": bool}``。
+    """
+    category = runtime.RISK_CATEGORY_BY_PORT.get(port) if port else None
+    label = runtime.RISKY_PORTS.get(port) if port else None
+    proc_category, proc_name = _process_category(port, pid, process) if port \
+        else (None, None)
+    if proc_category == "database" or category == "database":
+        category = "database"
+        label = label or "数据库服务"
+        if proc_category == "database":
+            label = "%s（进程 %s）" % (label, proc_name) if label else \
+                "数据库服务（进程 %s）" % proc_name
+    elif proc_category == "confirm" or category == "confirm":
+        category = "confirm"
+        label = label or proc_name or "高危服务"
+    if not category:
+        return {"blocked": False, "category": None, "label": None,
+                "reason": None, "ack_required": False}
+    if category == "database":
+        return {"blocked": True, "category": category, "label": label,
+                "reason": "%s，绝不能公开" % label, "ack_required": False}
+    if ack:
+        return {"blocked": False, "category": category, "label": label,
+                "reason": None, "ack_required": True}
+    return {"blocked": True, "category": category, "label": label,
+            "reason": "%s；公开前必须显式确认" % label, "ack_required": True}
+
+
+def enforce_risk_gate(port, ack=False):
+    """所有端口发布路径的统一硬门禁；在一切副作用之前执行。"""
+    verdict = risk_gate(port, ack=ack)
+    if verdict["blocked"]:
+        if verdict["category"] == "database":
+            hint = "数据库不能发布到公网；请在本地访问，不要把数据库端口暴露出去"
+        else:
+            hint = "确认风险后重试：CLI 加 --i-know-the-risk；" \
+                   "MCP 传 ack_risk=true；控制台勾选「我了解风险」"
+        raise PanwebError(2, "risky_port", verdict["reason"], hint)
 
 
 def ensure_publishable_port(port):

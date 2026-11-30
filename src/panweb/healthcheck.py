@@ -5,6 +5,7 @@
 证据够了才改 host_mode——不靠猜，也不会把已经能用应用改坏。
 """
 import base64
+import ipaddress
 import os
 import re
 import socket
@@ -106,8 +107,12 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def _is_local_url(url):
     """本机/私网目标：必须直连，不能交给系统代理。"""
     host = (urllib.parse.urlsplit(url).hostname or "").lower()
-    return (host in ("localhost", "::1") or host.startswith("127.")
-            or host.endswith(".local"))
+    if host in ("localhost", "::1") or host.endswith(".local"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _opener(url):

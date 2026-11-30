@@ -33,20 +33,26 @@ panweb 本体使用 Python 标准库，并在运行时/发布产物中包含以�
   `ui/vendor/addon-canvas.js`，构建时原样内联进 `ui/index.html`，离线可用；
   除删除指向未随包分发的 `.map` 的 `sourceMappingURL` 注释行外未作改动。
 
-## OpenSSL（仅卖家工具）
+## OpenSSL
 
-- 项目：OpenSSL
+- 项目：OpenSSL 3.5.9（macOS App 内置 Python 的 TLS 提供方；卖家签名工具也调用本机 OpenSSL）
 - 许可证：Apache License 2.0
-- 来源：https://www.openssl.org/
-- 说明：`tools/license_tool.py` 调用本机 `openssl` 生成/签发许可密钥。
-  OpenSSL 不随 panweb 发行包分发，也不参与运行期许可校验。
+- 来源：https://github.com/openssl/openssl
+- 说明：App 通过内置 CPython 使用 OpenSSL；Apache-2.0 全文放在
+  `assets/third_party/openssl/LICENSE.txt`，App 内位于
+  `Contents/Resources/third_party/openssl/LICENSE.txt`。独立 CLI/zipapp 不绑定该副本。
 
-## Python 标准库
+## Python 与 standalone runtime
 
-- 许可证：Python Software Foundation License
-- 说明：panweb 仅使用 Python 标准库，不随项目分发 Python 解释器。
+- 项目：CPython 3.11.18（Astral `python-build-standalone` release `20261123`）
+- 版权：Python Software Foundation 与各贡献者
+- 许可证：Python Software Foundation License；runtime 自带 `LICENSE.txt`
+- 来源：https://github.com/astral-sh/python-build-standalone
+- 说明：源码/CLI 使用系统 Python 3.9+；macOS App 内置该固定 runtime，App 内位于
+  `Contents/Resources/python/`。下载时校验官方归档的精确大小与 SHA-256，随包保留
+  runtime 自带的 CPython、pip、setuptools 及其依赖许可证；不包含私钥或构建机凭据。
+  standalone runtime 可能内含 OpenSSL、Tcl/Tk 等系统库，其许可证随对应 runtime 文件保留。
 
 ---
 
-本仓库自身的许可证尚未声明（默认保留所有权利）。如果计划公开分发，
-请由仓库所有者补充 LICENSE 文件。
+本仓库自身采用 MIT License，全文见 `LICENSE`。

@@ -30,6 +30,7 @@ from .project import core_detect
 from .publish_defaults import load_publish_defaults, remember_publish
 from .publish_options import notify_config_warnings, resolve_options
 from .publish_support import NODE_DEV_PORTS, emit as _emit, \
+    enforce_risk_gate as _enforce_risk_gate, \
     ensure_publishable_port as _ensure_publishable_port, \
     is_risky_port, pick_port as _pick_port, sniff_port as _sniff_port
 from .publish_text import normalize_desc, normalize_title
@@ -182,7 +183,7 @@ def _publish_port(port, name, extra=None, pin=None, serve_dir=None,
 
 def core_publish(port=None, name=None, pin=None, expires=None, share=None,
                  auto_check=True, progress=None, title=None, desc=None,
-                 folder=None):
+                 folder=None, ack=False):
     opts = resolve_options(folder, port=port, name=name, expires=expires,
                            share=share, title=title, desc=desc, pin=pin)
     notify_config_warnings(opts, lambda m: _emit(progress, m))
@@ -198,6 +199,7 @@ def core_publish(port=None, name=None, pin=None, expires=None, share=None,
             raise PanwebError(2, "invalid_argument", "端口必须是数字")
     if not (1 <= port <= 65535):
         raise PanwebError(2, "invalid_argument", "端口必须在 1-65535 之间")
+    _enforce_risk_gate(port, ack)
     pin = normalize_pin(pin)
     _emit(progress, "确认端口 %d 有服务响应…" % port)
     if not port_listening(port):
@@ -270,7 +272,8 @@ def core_set_pin(entry_id, pin, actor="ui"):
 
 
 def core_run(folder=None, name=None, share=None, auto_check=True, pin=None,
-             expires=None, progress=None, title=None, desc=None, script=None):
+             expires=None, progress=None, title=None, desc=None, script=None,
+             ack=False):
     """识别项目类型 → 自动启动 → 等端口就绪 → 发布。"""
     folder = folder or "."
     _emit(progress, "识别项目类型…")
@@ -344,6 +347,7 @@ def core_run(folder=None, name=None, share=None, auto_check=True, pin=None,
                 if not port and new_ports:
                     port = new_ports[0]
             if port:
+                _enforce_risk_gate(port, ack)
                 break
             time.sleep(1)
         if not port:

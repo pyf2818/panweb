@@ -25,7 +25,7 @@
     <div class="modal-sub" id="license-summary">读取中…</div>
     <div class="license-current" id="license-current"></div>
     <div class="field" id="license-key-field">
-      <label>许可密钥</label>
+      <label for="license-key">许可密钥</label>
       <textarea id="license-key" class="license-key" rows="4" placeholder="PWV1.…（购买后由卖家发送，整段粘贴）" autocomplete="off" spellcheck="false"></textarea>
     </div>
     <div class="modal-foot">
@@ -37,10 +37,12 @@
 </div>
 
 <!-- ======= ⌘K 命令面板 ======= -->
-<div class="overlay" id="kz-overlay">
+<div class="overlay" id="kz-overlay" aria-label="命令面板">
   <div class="modal">
-    <input id="kz-input" placeholder="输入命令：发布 / 停止 / 打开 / 切换主题…" autocomplete="off">
-    <div id="kz-list"></div>
+    <input id="kz-input" type="search" role="combobox" aria-autocomplete="list"
+      aria-expanded="false" aria-controls="kz-list" aria-label="搜索命令"
+      placeholder="输入命令：发布 / 停止 / 打开 / 切换主题…" autocomplete="off">
+    <div id="kz-list" role="listbox" aria-label="命令"></div>
   </div>
 </div>
 
@@ -50,7 +52,7 @@
     <div class="modal-title">停止发布？</div>
     <div class="modal-sub" id="stop-sub">停止后网址立即失效，之前拿到网址的人也无法再打开。</div>
     <div class="modal-foot">
-      <button class="btn" onclick="document.getElementById('stop-overlay').classList.remove('show')">取消</button>
+      <button class="btn" onclick="closeLayer('stop-overlay')">取消</button>
       <button class="btn btn-danger" id="stop-btn">确认停止</button>
     </div>
   </div>
@@ -62,13 +64,13 @@
   <div class="drawer-head">
     <div class="app-name" id="dw-name">—</div>
     <span class="kind-badge" id="dw-kind"></span>
-    <button class="drawer-close" onclick="closeDrawer()">✕</button>
+    <button class="drawer-close" type="button" onclick="closeDrawer()" aria-label="关闭应用详情">✕</button>
   </div>
   <div class="drawer-body">
     <div class="d-sec">
       <div class="d-label">公网网址</div>
       <div class="url-row"><span class="u" id="dw-url"></span>
-        <button class="cp" onclick="copyText(document.getElementById('dw-url').textContent)" title="复制">
+        <button class="cp" type="button" onclick="copyText(document.getElementById('dw-url').textContent)" title="复制" aria-label="复制公网网址">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>
         </button></div>
       <div class="d-hint" id="dw-meta"></div>
@@ -82,10 +84,12 @@
     <div class="d-sec">
       <div class="d-label">上游兼容 <span class="more">密钥只存本机</span></div>
       <div class="d-field">
+        <label class="sr-only" for="dw-hostmode">上游 Host 模式</label>
         <select id="dw-hostmode" onchange="saveHostMode()"></select>
       </div>
       <div class="d-hint" id="dw-hostmode-hint"></div>
       <div class="d-field" style="margin-top:9px">
+        <label class="sr-only" for="dw-auth-kind">上游凭据种类</label>
         <select id="dw-auth-kind" onchange="renderAuthFields()">
           <option value="">不注入凭据</option>
           <option value="bearer">注入 Bearer 令牌</option>
@@ -101,11 +105,12 @@
       <div class="d-label">分享</div>
       <div class="url-row" id="dw-share-row" style="display:none">
         <span class="u" id="dw-share-url"></span>
-        <button class="cp" onclick="copyText(document.getElementById('dw-share-url').textContent)" title="复制分享链接">
+        <button class="cp" type="button" onclick="copyText(document.getElementById('dw-share-url').textContent)" title="复制分享链接" aria-label="复制分享链接">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>
         </button>
       </div>
       <div class="d-field" id="dw-share-desc-row" style="display:none;margin-top:9px">
+        <label class="sr-only" for="dw-share-desc">分享页说明</label>
         <input type="text" id="dw-share-desc" maxlength="300" placeholder="分享页说明（可选，例如：给客户看的演示版）">
         <button class="btn btn-sm" onclick="saveShareDesc()">保存</button>
       </div>
@@ -127,8 +132,8 @@
     <div class="d-sec">
       <div class="d-label">访问统计
         <span class="chart-toggle">
-          <button class="ctab active" id="ct-24" onclick="setChartHours(24)">24 小时</button>
-          <button class="ctab" id="ct-168" onclick="setChartHours(168)">7 天</button>
+          <button type="button" class="ctab active" id="ct-24" aria-pressed="true" onclick="setChartHours(24)">24 小时</button>
+          <button type="button" class="ctab" id="ct-168" aria-pressed="false" onclick="setChartHours(168)">7 天</button>
         </span>
       </div>
       <div class="stat-row">
@@ -146,11 +151,13 @@
     <div class="d-sec">
       <div class="d-label">设置</div>
       <div class="d-field">
+        <label class="sr-only" for="dw-rename">应用名称</label>
         <input type="text" id="dw-rename" placeholder="改名">
         <button class="btn btn-sm" onclick="saveRename()">保存</button>
       </div>
       <div class="d-field" style="margin-top:9px">
-        <input type="text" id="dw-pin" placeholder="访问口令（留空提交=移除）" maxlength="32">
+        <label class="sr-only" for="dw-pin">访问口令</label>
+        <input type="text" id="dw-pin" placeholder="访问口令（留空提交=移除）" maxlength="32" autocomplete="off">
         <button class="btn btn-sm" onclick="savePin()">应用</button>
       </div>
       <div class="d-hint">设置口令后打开网址需先验证；改动立即生效，无需换网址。</div>
@@ -171,7 +178,7 @@
 </div>
 
 <!-- ======= 二维码放大 ======= -->
-<div class="overlay" id="qr-overlay" onclick="if(event.target===this) closeQrZoom()">
+<div class="overlay" id="qr-overlay">
   <div class="modal qr-modal">
     <div class="modal-title">扫码打开</div>
     <div class="modal-sub" id="qr-sub">二维码由本机生成，不经过外链服务。</div>

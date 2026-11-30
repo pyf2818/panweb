@@ -35,6 +35,8 @@ class RecordingHandler(BaseHTTPRequestHandler):
             "forwarded": self.headers.get("Forwarded"),
             "cf": self.headers.get("CF-Connecting-IP"),
             "body": body,
+            "content_length": self.headers.get("Content-Length"),
+            "transfer_encoding": self.headers.get("Transfer-Encoding"),
         })
         return body
 
@@ -221,6 +223,17 @@ class ProxySemanticsTests(unittest.TestCase):
             raw=b"5\r\nhello\r\n0\r\n\r\n")
         self.assertEqual(status, 200)
         self.assertEqual(body, b"GOT:hello")
+        seen = RecordingHandler.seen[-1]
+        self.assertEqual(seen["content_length"], "5")
+        self.assertIsNone(seen["transfer_encoding"])
+
+    def test_conflicting_transfer_encoding_is_rejected_before_upstream(self):
+        status, _ = self.request(
+            "POST", headers={"Host": VISITOR, "Transfer-Encoding": "chunked",
+                             "Content-Length": "999"},
+            raw=b"5\r\nhello\r\n0\r\n\r\n")
+        self.assertEqual(status, 400)
+        self.assertEqual(RecordingHandler.seen, [])
 
     def test_unsupported_transfer_encoding_returns_411(self):
         status, _ = self.request(

@@ -158,7 +158,7 @@ class StreamTests(PtyCase):
         sid = self.boot()
         stub = StreamStub()
         done = run_stream(stub, sid, 0)
-        time.sleep(0.3)
+        self.wait_text(stub, "BANNER-HEAD")
         term.core_terminal_close(sid)
         self.assertTrue(done.wait(12), "关掉终端后挂着它的 SSE 必须收工")
         self.assertIn("exit", stub.frames()[-1])

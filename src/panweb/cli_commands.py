@@ -76,6 +76,7 @@ def cmd_publish(args):
                          progress=_progress(args),
                          title=getattr(args, "title", None),
                          desc=getattr(args, "desc", None),
+                         ack=getattr(args, "i_know_the_risk", False),
                          folder=os.getcwd())
     if args.json:
         print(json.dumps({"ok": True, "data": _entry_for_json(entry)},
@@ -139,7 +140,8 @@ def cmd_run(args):
                      expires=_expires_arg(args),
                      progress=_progress(args),
                      title=getattr(args, "title", None),
-                     desc=getattr(args, "desc", None))
+                     desc=getattr(args, "desc", None),
+                     ack=getattr(args, "i_know_the_risk", False))
     if args.json:
         print(json.dumps({"ok": True, "data": _entry_for_json(entry)},
                          ensure_ascii=False))

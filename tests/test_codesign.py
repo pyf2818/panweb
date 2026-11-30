@@ -41,6 +41,21 @@ def fake_app():
     with open(os.path.join(app, "Contents", "Resources", "cloudflared"),
               "w", encoding="utf-8") as f:
         f.write("binary\n")
+    lib = os.path.join(app, "Contents", "Resources", "python", "lib",
+                       "libpython3.11.dylib")
+    os.makedirs(os.path.dirname(lib))
+    with open(lib, "wb") as f:
+        f.write(b"\xcf\xfa\xed\xfe" + b"python")
+    so = os.path.join(app, "Contents", "Resources", "python", "lib",
+                      "lib-dynload", "_ssl.cpython-311-arm64-darwin.so")
+    os.makedirs(os.path.dirname(so))
+    with open(so, "wb") as f:
+        f.write(b"\xcf\xfa\xed\xfe" + b"extension")
+    exe = os.path.join(app, "Contents", "Resources", "python", "bin",
+                       "python3.11")
+    os.makedirs(os.path.dirname(exe))
+    with open(exe, "wb") as f:
+        f.write(b"\xcf\xfa\xed\xfe" + b"python")
     return app
 
 
@@ -50,15 +65,20 @@ class SignTests(unittest.TestCase):
             os.environ.pop(key, None)
 
     def test_adhoc_when_no_identity(self):
+        app = fake_app()
         rec = Recorder()
         with mock.patch.object(codesign, "_run", rec):
-            out = codesign.sign("/tmp/panweb.app")
+            out = codesign.sign(app)
         self.assertTrue(out["signed"])
         self.assertTrue(out["ad_hoc"])
         self.assertEqual(out["identity"], "-")
-        self.assertIn("-s", rec.calls[0])
-        self.assertEqual(rec.calls[0][rec.calls[0].index("-s") + 1], "-")
-        self.assertNotIn("--options", rec.calls[0], "ad-hoc 不该开 hardened runtime")
+        self.assertTrue(rec.calls[0][-1].endswith("libpython3.11.dylib"))
+        self.assertTrue(rec.calls[1][-1].endswith("_ssl.cpython-311-arm64-darwin.so"))
+        self.assertEqual(rec.calls[-2][-1], app)
+        self.assertNotIn("--options", rec.calls[-2], "ad-hoc 不开 hardened runtime")
+        self.assertEqual(rec.calls[-1][1], "--verify")
+        self.assertNotIn("--deep", rec.calls[-1])
+        self.assertNotIn("--deep", rec.calls[-2])
         self.assertEqual(codesign.describe(out),
                          "ad-hoc 签名（未走苹果公证，用户首次打开需右键→打开）")
 
@@ -70,10 +90,16 @@ class SignTests(unittest.TestCase):
             out = codesign.sign(app)
         self.assertTrue(out["signed"])
         self.assertFalse(out["ad_hoc"])
-        self.assertEqual(len(rec.calls), 3, "两个内层 + 一个外层")
-        self.assertTrue(rec.calls[0][-1].endswith("panweb-launcher"))
-        self.assertTrue(rec.calls[1][-1].endswith("cloudflared"))
-        outer = rec.calls[2]
+        self.assertEqual(len(rec.calls), 7, "Python 扩展、dylib、主程序、launcher、cloudflared、App 与验证")
+        self.assertTrue(rec.calls[0][-1].endswith("libpython3.11.dylib"))
+        self.assertTrue(rec.calls[1][-1].endswith("_ssl.cpython-311-arm64-darwin.so"))
+        self.assertTrue(rec.calls[2][-1].endswith("python3.11"))
+        self.assertTrue(rec.calls[3][-1].endswith("panweb-launcher"))
+        self.assertTrue(rec.calls[4][-1].endswith("cloudflared"))
+        outer = rec.calls[5]
+        self.assertEqual(rec.calls[6][1], "--verify")
+        self.assertIn("--options", outer)
+        self.assertNotIn("--entitlements", rec.calls[0], "Python 动态库无需 executable-memory")
         self.assertEqual(outer[-1], app)
         self.assertIn("--options", outer)
         self.assertIn("runtime", outer)
@@ -94,7 +120,7 @@ class SignTests(unittest.TestCase):
         with mock.patch.object(codesign, "_run", rec):
             out = codesign.sign(app)
         self.assertFalse(out["signed"])
-        self.assertEqual(len(rec.calls), 2, "内层失败就不该再签外层")
+        self.assertEqual(len(rec.calls), 5, "内层失败就不该再签外层")
         self.assertIn("内层签名失败", out["message"])
 
     def test_adhoc_failure_does_not_explode(self):
@@ -109,7 +135,8 @@ class SignTests(unittest.TestCase):
         rec = Recorder()
         with mock.patch.object(codesign, "_run", rec):
             codesign.sign("/tmp/panweb.dmg", sign_id="Developer ID: X")
-        self.assertEqual(len(rec.calls), 1, "dmg 只签自己")
+        self.assertEqual(len(rec.calls), 2, "dmg 签名后只验证自己")
+        self.assertEqual(rec.calls[1][1], "--verify")
 
 
 class NotaryTests(unittest.TestCase):
@@ -157,6 +184,25 @@ class NotaryTests(unittest.TestCase):
         verbs = [c[1] for c in rec.calls]
         self.assertEqual(verbs, ["notarytool", "spctl", "stapler"])
         self.assertIn("--wait", rec.calls[0])
+
+
+    def test_assessment_failure_stops_stapling(self):
+        os.environ["PANWEB_NOTARY_PROFILE"] = "p"
+        rec = Recorder(fail_on=("spctl",))
+        with mock.patch.object(codesign, "_run", rec), \
+                mock.patch.object(codesign.sys, "platform", "darwin"):
+            out = codesign.notarize("/tmp/panweb.dmg")
+        self.assertFalse(out["notarized"])
+        self.assertEqual([c[1] for c in rec.calls], ["notarytool", "spctl"])
+
+    def test_staple_failure_is_not_reported_as_notarized(self):
+        os.environ["PANWEB_NOTARY_PROFILE"] = "p"
+        rec = Recorder(fail_on=("stapler",))
+        with mock.patch.object(codesign, "_run", rec), \
+                mock.patch.object(codesign.sys, "platform", "darwin"):
+            out = codesign.notarize("/tmp/panweb.dmg")
+        self.assertFalse(out["notarized"])
+        self.assertIn("装订失败", out["message"])
 
 
 if __name__ == "__main__":

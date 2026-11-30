@@ -61,7 +61,7 @@ class CliTests(unittest.TestCase):
     def test_version(self):
         out = self.run_cli("--version")
         self.assertEqual(out.returncode, 0)
-        self.assertIn("1.6.0", out.stdout)
+        self.assertIn("1.6.1", out.stdout)
 
     def test_help_lists_commands(self):
         out = self.run_cli("--help")
@@ -94,8 +94,8 @@ class CliTests(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertTrue(payload["data"]["state_dir"].startswith(self.home))
 
-    @unittest.skipUnless(sys.platform == "darwin",
-                         "install-app 只能在 macOS 上构建")
+    @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("PANWEB_TEST_RUNTIME"),
+                         "install-app 需要 macOS 与已下载的 standalone Python")
     def test_install_app_json_stdout_is_one_json_document(self):
         """--json 是机器接口：stdout 必须整体可解析，不能混入人类可读行。"""
         # 不用 /bin/false：SIP 保护的二进制带着受限扩展属性，复制进 App 后
@@ -106,15 +106,21 @@ class CliTests(unittest.TestCase):
         os.chmod(cf, 0o755)
         self.env["PANWEB_CLOUDFLARED"] = cf
         app = os.path.join(self.home, "panweb.app")
-        out = self.run_cli("install-app", "--out", app, "--json", timeout=120)
+        runtime = self.env["PANWEB_TEST_RUNTIME"]
+        out = self.run_cli("install-app", "--out", app, "--python-runtime",
+                           runtime, "--json", timeout=120)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(len(out.stdout.strip().splitlines()), 1,
                          "stdout 只能有一行 JSON，实际：%r" % out.stdout[:400])
         payload = json.loads(out.stdout)
         self.assertTrue(payload["ok"])
+        self.assertIn("data", payload)
         self.assertTrue(payload["data"]["app"].endswith("panweb.app"))
+        self.assertTrue(os.path.isfile(os.path.join(
+            payload["data"]["python"], "bin", "python3.11")))
         # 人类可读模式仍要说明签名状况，不能把提示一起删掉
-        human = self.run_cli("install-app", "--out", app, timeout=120)
+        human = self.run_cli("install-app", "--out", app, "--python-runtime",
+                             runtime, timeout=120)
         self.assertEqual(human.returncode, 0, human.stderr)
         self.assertIn("ad-hoc 签名", human.stdout)
 

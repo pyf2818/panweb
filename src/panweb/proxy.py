@@ -63,6 +63,7 @@ class ProxyHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Connection", "close")
+        self.close_connection = True
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -314,11 +315,17 @@ class ProxyHandler(BaseHTTPRequestHandler):
         return host_value, upstream.auth_header(self.server.entry_id)
 
     def _forward(self, host, port):
+        previous_timeout = self.connection.gettimeout()
+        self.connection.settimeout(runtime.PROXY_BODY_TIMEOUT)
         try:
             body = read_request_body(self.headers, self.rfile,
                                      runtime.MAX_PROXY_BODY)
         except BodyError as e:
             return self._text_error(e.status, e.message)
+        except OSError:
+            return self._text_error(408, "读取请求体超时或连接中断")
+        finally:
+            self.connection.settimeout(previous_timeout)
         host_value, auth = self._upstream_plan(host, port)
         headers = dict(upstream.forward_headers(
             self.headers.items(), self._client_ip(),

@@ -27,6 +27,11 @@
   background: var(--node-bg); font-size: 10px; color: var(--muted); line-height: 1.6;
 }
 .dep-stopped-note b { color: var(--expired); font-size: 10.5px; }
+.dep-hosted-note {
+  border: 1px solid var(--gold); border-radius: 9px; padding: 7px 9px;
+  background: var(--gold-soft); font-size: 10px; color: var(--muted); line-height: 1.6;
+}
+.dep-hosted-note b { color: var(--gold); font-size: 10.5px; }
 .dep-actions {
   position: sticky; bottom: -1px; z-index: 6; margin-top: auto;
   padding: 9px 0 2px; background: var(--viz-bg); backdrop-filter: blur(10px);
@@ -57,7 +62,7 @@
 .dep-link .btn { min-height: 22px; padding: 1px 7px; font-size: 9.5px; }
 .dep-qr-wrap { display: flex; gap: 12px; align-items: flex-start; }
 .dep-qr {
-  width: 96px; height: 96px; flex: none; padding: 5px; cursor: zoom-in;
+  width: 96px; height: 96px; flex: none; padding: 5px; cursor: zoom-in; color: inherit;
   border: 1px solid var(--border); border-radius: 10px; background: #fff;
 }
 .dep-qr svg { width: 100%; height: 100%; display: block; }

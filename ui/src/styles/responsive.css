@@ -1,0 +1,53 @@
+/* ---------- 移动端 / 窄屏 ---------- */
+@media (max-width: 900px) {
+  body { display: block; }
+  .rail {
+    position: fixed; left: 0; top: 0; bottom: 0; height: 100vh;
+    width: min(86vw, 340px); flex-basis: auto; transform: translateX(-102%);
+    visibility: hidden; transition: transform .28s ease, visibility 0s .28s; z-index: 70; box-shadow: var(--drawer-shadow);
+  }
+  body.rail-open .rail { transform: translateX(0); visibility: visible; transition-delay: 0s; }
+  .rail .drawer-x { display: block; }
+  .viz {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 68vh;
+    width: auto; flex-basis: auto; transform: translateY(104%);
+    visibility: hidden; transition: transform .28s ease, visibility 0s .28s; z-index: 70; border-left: 0;
+    border-top: 1px solid var(--accent); border-radius: 16px 16px 0 0;
+    box-shadow: var(--sheet-shadow);
+  }
+  body.viz-open .viz { transform: translateY(0); visibility: visible; transition-delay: 0s; }
+  .viz .drawer-x { display: block; }
+  .drag-h { display: none; }
+  .main { padding: 10px 12px 84px; }
+  .topbar-nav a { min-height: 44px; }
+  .topbar-actions { flex-shrink: 1; gap: 6px; }
+  .topbar-actions .drawer-btn { display: inline-flex; min-height: 48px; }
+  .topbar-actions .btn { min-height: 48px; }
+  .pub-taskbar { flex-wrap: wrap; }
+  .pub-taskbar #pub-taskbar-text { flex: 1 1 100%; }
+  .pub-taskbar .btn { min-height: 48px; justify-content: center; }
+  .theme-label { display: none; }
+  .theme-btn, .bell-btn { justify-content: center; min-width: 48px; padding-left: 8px; padding-right: 8px; }
+  .bell-label { display: none; }
+  .topbar-new { display: inline-flex; justify-content: center; min-width: 48px; }
+  #topbar-pub { display: none; }
+  .stage { height: calc(100dvh - 238px); min-height: 420px; }
+  .stage-head { padding: 10px 12px; }
+  .stage-tools { gap: 6px; }
+  .stage-tools .btn { min-height: 44px; }
+  .stage-body { padding: 10px; }
+  .stage-quickbar {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin;
+    padding: 8px 10px; -webkit-overflow-scrolling: touch;
+  }
+  .quick-btn { flex: 0 0 auto; min-height: 48px; padding: 10px 14px; }
+  .stage-note { font-size: 12px; padding: 8px 12px; }
+  .stage .field input, .stage .field select, #in-files { font-size: 16px; min-height: 44px; }
+  .asset-item, .rail-search, .rail-mini { min-height: 48px; }
+  .rail-search input { font-size: 16px; }
+  .viz .btn, .viz .dep-link .btn, .viz .dep-cp { min-height: 48px; }
+  .viz .drawer-x { width: 48px; height: 48px; }
+  .rail .drawer-x { width: 48px; height: 48px; }
+  .dep-pin-row input { min-height: 48px; font-size: 16px; }
+  .dep-group-btn { min-height: 48px; }
+}

@@ -28,54 +28,22 @@ function addResult(html, actions) {
   stageNote(html + '<span class="sn-acts">' + (actions || "") + "</span>", "good");
   announce(noteText(html));
 }
+function operationBusy() {
+  return commandBusy || pubTaskBusy();
+}
+
 function setCommandBusy(busy) {
   commandBusy = busy;
-  document.querySelectorAll("#stage-quickbar .quick-btn").forEach(b => { b.disabled = busy; });
+  const locked = operationBusy();
+  document.querySelectorAll("#stage-quickbar .quick-btn, .tab, #topbar-new, #topbar-pub, #rail-new, #dep-host-redeploy-btn, #dep-republish-btn")
+    .forEach(b => { b.disabled = locked; });
   const pub = document.getElementById("pub-btn");
-  if (pub) pub.disabled = busy;
+  if (pub) pub.disabled = locked;
   const stage = document.getElementById("stage");
-  if (stage) stage.setAttribute("aria-busy", busy ? "true" : "false");
+  if (stage) stage.setAttribute("aria-busy", locked ? "true" : "false");
 }
 
 function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
-function stepText(step) {
-  if (!step) return "";
-  if (typeof step === "string") return step;
-  return step.text || step.label || step.message || JSON.stringify(step);
-}
-
-async function pollJob(jobId, parsed) {
-  let seen = 0;
-  let lastText = "";
-  for (let i = 0; i < 1800; i++) {
-    await sleep(700);
-    const d = await api("/api/job?id=" + encodeURIComponent(jobId));
-    if (!d.ok) {
-      const err = d.error || {};
-      return addError(err.message || "任务读取失败", err.hint || "控制台可能已重启", null,
-        '<button class="btn btn-sm ghost" onclick="refresh(true)">刷新</button>');
-    }
-    const job = d.data || {};
-    const steps = Array.isArray(job.steps) ? job.steps : [];
-    while (seen < steps.length) {
-      const text = stepText(steps[seen]);
-      if (text) addStep(text);
-      seen += 1;
-    }
-    if (!steps.length && job.step && job.step !== lastText) {
-      lastText = job.step;
-      addStep(lastText);
-    }
-    if (job.done) {
-      if (job.ok) return onJobSuccess(job.result, parsed);
-      return addError((job.error && (job.error.message || job.error)) || "发布失败",
-        job.error && job.error.hint, null,
-        '<button class="btn btn-sm ghost" onclick="openPublish(\'port\')">重新填写</button>');
-    }
-  }
-  addError("等待超时", "任务仍在后台运行，可刷新状态或重新发布。", null,
-    '<button class="btn btn-sm ghost" onclick="refresh(true)">刷新</button>');
-}
 
 async function onJobSuccess(entry, parsed) {
   entry = entry || {};

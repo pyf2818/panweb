@@ -112,8 +112,8 @@ function hostedCard(h) {
       '<div class="app-name">' + esc(h.name) + '</div>' +
       '<span class="kind-badge" style="color:var(--gold);border-color:var(--gold)">🌐 云端托管</span>' +
     '</div>' +
-    '<div class="url-row"><span class="u" onclick="openUrl(' + jsq(h.url) + ')" title="点击打开">' + esc(h.url) + '</span>' +
-      '<button class="cp" onclick="copyText(' + jsq(h.url) + ')" title="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
+    '<div class="url-row"><a class="u" href="' + esc(h.url) + '" onclick="openUrl(' + jsq(h.url) + ');return false" title="点击打开">' + esc(h.url) + '</a>' +
+      '<button type="button" class="cp" onclick="copyText(' + jsq(h.url) + ')" title="复制网址" aria-label="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
     '<div class="app-meta">' + esc(h.files) + ' 个文件 · 更新于 ' + esc(h.updated) + ' · <span style="color:var(--accent-deep)">关机可访问</span></div>' +
     '<div class="app-actions">' +
       '<button class="btn btn-sm" onclick="openUrl(' + jsq(h.url) + ')">打开</button>' +
@@ -123,11 +123,15 @@ function hostedCard(h) {
     '</div></div>';
 }
 async function redeployHost(name) {
-  toast("重新部署中…（约 30-60 秒）");
-  const d = await api("/api/host-redeploy", {name});
-  if (!d.ok) return toast(d.error ? d.error.message : "部署失败", false);
-  toast("已重新部署：" + d.data.url);
-  await refresh();
+  if (operationBusy()) return toast("有任务正在执行，稍后再试", false);
+  return startPublishJob("/api/host-redeploy", {name}, {
+    mode: "host", label: "重新部署云端托管",
+    onSuccess: async data => {
+      toast("已重新部署：" + (data.url || name));
+      await refresh();
+    },
+    onError: err => toast(err.message || "部署失败", false)
+  });
 }
 function appCard(a) {
   const src = a.kind === "pages" ? esc(a.folder) : "127.0.0.1:" + a.port;
@@ -148,8 +152,8 @@ function appCard(a) {
       checkBadge(a) +
     '</div>' +
     (a.risky ? '<div class="risky-badge">⚠ ' + esc(a.risky) + '</div>' : '') +
-    '<div class="url-row"><span class="u" onclick="openUrl(' + jsq(a.url) + ',' + jsq(a.id) + ')" title="点击打开">' + esc(a.url) + '</span>' +
-      '<button class="cp" onclick="copyText(' + jsq(a.url) + ')" title="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
+    '<div class="url-row"><a class="u" href="' + esc(a.url) + '" onclick="openUrl(' + jsq(a.url) + ',' + jsq(a.id) + ');return false" title="点击打开">' + esc(a.url) + '</a>' +
+      '<button type="button" class="cp" onclick="copyText(' + jsq(a.url) + ')" title="复制网址" aria-label="复制网址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg></button></div>' +
     '<div class="app-meta">' + pvText + ' · ' + (a.pinned ? "🔐 口令保护 · " : "") + (a.auth_kind ? "🔑 代填上游凭据 · " : "") + (a.expires_at ? '<span class="badge-exp' + (a.expires_at - Date.now()/1000 < 3600 ? " soon" : "") + '">⏳ 剩余 ' + fmtRemain(a.expires_at) + '</span> · ' : "") + esc(a.started) + ' ' + launched + aliveTxt + '</div>' +
     '<div class="qr-panel" id="qr-' + esc(a.id) + '"><div class="q" id="qrs-' + esc(a.id) + '"></div><div class="t">扫码直达应用；给客户看请用「分享链接」</div></div>' +
     '<div class="app-actions">' +

@@ -12,6 +12,7 @@ function snapStopLabel(reason) {
 }
 
 function renderStopped(snap) {
+  document.getElementById("dep-hosted-note").hidden = true;
   const detail = DETAIL_CACHE[snap.id];
   const expired = snap.stop_reason === "expired" ||
     snap.stop_reason === "invalid_expires_at";
@@ -69,7 +70,7 @@ function renderStopped(snap) {
 async function vizRepublish() {
   const snap = currentSnapshot();
   if (!snap) return;
-  if (commandBusy) return toast("有指令正在执行，稍后再试", false);
+  if (operationBusy()) return toast("有任务正在执行，稍后再试", false);
   const input = document.getElementById("viz-pin-input");
   const pin = (input.value || "").trim();
   if (pin && pin.length < 4) {
@@ -88,21 +89,13 @@ async function vizRepublish() {
   } else {
     return addError("上次目标缺失", "快照里没有端口或文件夹；请用「新建应用」重新填写。", null);
   }
-  setCommandBusy(true);
-  addStep("正在用上次配置重新发布" + (pin ? "（带新口令）" : "") + "…");
   input.value = "";
-  try {
-    const d = await api(endpoint, body);
-    if (!d.ok) {
-      const err = d.error || {};
-      return addError(err.message || "重新发布失败", err.hint || "检查目标后重试",
-        null, '<button class="btn btn-sm ghost" onclick="openPublish(\'port\')">新建应用</button>');
-    }
-    if (d.data && d.data.job) return await pollJob(d.data.job, {options: {pin: pin || ""}});
-    return await onJobSuccess(d.data, {options: {pin: pin || ""}});
-  } finally {
-    setCommandBusy(false);
-  }
+  return startPublishJob(endpoint, body, {
+    mode: "republish", label: "用上次配置重新发布",
+    onSuccess: entry => onJobSuccess(entry, {options: {pin: pin || ""}}),
+    onError: (err) => addError(err.message || "重新发布失败", err.hint || "检查目标后重试",
+      null, '<button class="btn btn-sm ghost" onclick="openPublish(\'port\')">新建应用</button>')
+  });
 }
 
 async function vizCheckSource(snap) {

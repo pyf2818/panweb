@@ -122,6 +122,7 @@
     </div>
 
     <div class="dep-stopped-note" id="dep-stopped-note" hidden></div>
+    <div class="dep-hosted-note" id="dep-hosted-note" hidden></div>
 
     <section class="dep-sec dep-group" id="dep-group-links">
       <button class="dep-group-btn" type="button" aria-expanded="true" aria-controls="dep-body-links" onclick="toggleDepGroup('links')">
@@ -133,16 +134,16 @@
           <span class="dep-key">公网</span>
           <span class="dep-url" id="dep-url">—</span>
           <button class="dep-cp" onclick="copyText(document.getElementById('dep-url').textContent)" title="复制公网地址" aria-label="复制公网地址">复制</button>
-          <button class="btn btn-sm ghost" onclick="openUrl(document.getElementById('dep-url').textContent)">打开</button>
+          <button class="btn btn-sm ghost" onclick="openUrl(document.getElementById('dep-url').textContent)" aria-label="打开公网地址">打开</button>
         </div>
         <div class="dep-link" id="dep-share-row">
           <span class="dep-key">分享</span>
           <span class="dep-url" id="dep-share-url">—</span>
           <button class="dep-cp" onclick="copyText(document.getElementById('dep-share-url').textContent)" title="复制分享链接" aria-label="复制分享链接">复制</button>
-          <button class="btn btn-sm ghost" onclick="openUrl(document.getElementById('dep-share-url').textContent)">打开</button>
+          <button class="btn btn-sm ghost" onclick="openUrl(document.getElementById('dep-share-url').textContent)" aria-label="打开分享地址">打开</button>
         </div>
         <div class="dep-qr-wrap">
-          <div class="dep-qr" id="viz-qr" onclick="openQrZoom()" title="点击放大" role="button" tabindex="0" aria-label="放大二维码"></div>
+          <button type="button" class="dep-qr" id="viz-qr" onclick="openQrZoom()" title="点击放大" aria-label="放大二维码"></button>
           <div class="dep-qr-actions">
             <button class="btn btn-sm ghost" onclick="openQrZoom()">放大</button>
             <button class="btn btn-sm ghost" onclick="downloadVizQr()">下载 PNG</button>
@@ -218,13 +219,16 @@
 
     <section class="dep-sec dep-actions" id="dep-actions">
       <div class="dep-label">操作</div>
-      <div class="dep-act-row">
+      <div class="dep-act-row" id="dep-host-actions" hidden>
+        <button class="btn btn-sm btn-primary" id="dep-host-redeploy-btn" onclick="vizRedeployHost()">重新部署</button>
+      </div>
+      <div class="dep-act-row" id="dep-local-actions">
         <button class="btn btn-sm btn-primary" id="dep-republish-btn" onclick="vizRepublish()" hidden>用同样配置重新发布</button>
         <button class="btn btn-sm btn-danger" id="dep-stop-btn" onclick="vizStop()">停止</button>
         <button class="btn btn-sm" id="dep-retry-btn" onclick="vizRetry()" title="检查并重建失联通道">重试通道</button>
         <button class="btn btn-sm" id="dep-check-btn" onclick="vizCheck()">重新自检</button>
       </div>
-      <div class="dep-pin-row">
+      <div class="dep-pin-row" id="dep-pin-row">
         <input type="text" id="viz-pin-input" maxlength="32" placeholder="新口令；留空提交=移除" autocomplete="off" aria-label="新访问口令">
         <button class="btn btn-sm" id="dep-pin-btn" onclick="vizSetPin()">改口令</button>
       </div>

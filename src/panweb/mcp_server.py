@@ -28,6 +28,9 @@ _PIN = {"type": "string",
         "description": ("访问口令（4-32 位）。明文只在本次调用内存中使用，"
                         "校验记录沿用现有加盐哈希；口令原文不落盘、不进回执")}
 _NAME = {"type": "string", "maxLength": 120, "description": "应用名称"}
+_ACK = {"type": "boolean", "default": False,
+        "description": ("显式确认发布 Ollama/ComfyUI/Gradio 等高危服务；"
+                        "数据库一律拒绝，传 true 也不放行")}
 _TITLE = {"type": "string", "maxLength": 80, "description": "分享页标题"}
 _DESC = {"type": "string", "maxLength": 300, "description": "分享页说明"}
 _WAIT = {"type": "boolean", "default": False,
@@ -40,8 +43,9 @@ MCP_TOOLS = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "publish_port",
      "description": ("把本机端口发布到公网，立即返回 job_id；用 get_job 轮询结果。"
-                     "任何拿到网址的人都能访问；高危服务（Ollama/ComfyUI/数据库等）"
-                     "请先加 pin。share 控制是否生成分享页与统计"),
+                     "任何拿到网址的人都能访问；数据库一律拒绝，"
+                     "Ollama/ComfyUI/Gradio 等高危服务需 ack_risk=true 显式确认。"
+                     "share 控制是否生成分享页与统计"),
      "inputSchema": {"type": "object", "properties": {
          "port": {"type": "integer", "minimum": 1, "maximum": 65535,
                   "description": "应用端口；省略时读取 .panweb.json 的 port 或自动探测"},
@@ -50,7 +54,7 @@ MCP_TOOLS = [
          "name": _NAME, "pin": _PIN, "expires": _EXPIRES,
          "share": {"type": "boolean",
                    "description": "是否生成分享页与访问统计；省略时沿用上次发布/内置 true"},
-         "title": _TITLE, "desc": _DESC, "wait": _WAIT}}},
+         "title": _TITLE, "desc": _DESC, "ack_risk": _ACK, "wait": _WAIT}}},
     {"name": "publish_pages",
      "description": ("把文件夹发布成公开只读网页（自动带分享页与统计），立即返回 "
                      "job_id；用 get_job 轮询。注意：文件夹内非隐藏文件都可被下载"),
@@ -70,7 +74,8 @@ MCP_TOOLS = [
          "name": _NAME, "pin": _PIN, "expires": _EXPIRES,
          "share": {"type": "boolean",
                    "description": "是否生成分享页与访问统计；省略时沿用上次发布/内置 true"},
-         "title": _TITLE, "desc": _DESC, "wait": _WAIT}, "required": []}},
+         "title": _TITLE, "desc": _DESC, "ack_risk": _ACK, "wait": _WAIT},
+         "required": []}},
     {"name": "get_job",
      "description": ("查询异步发布任务；wait=true 时最多等 20 秒。"
                      "返回统一回执：ok/job_id/state/id/url/share_url/"
@@ -179,6 +184,7 @@ def _invoke(tool, arguments, progress):
             expires=arguments.get("expires"),
             share=arguments.get("share"),
             title=arguments.get("title"), desc=arguments.get("desc"),
+            ack=bool(arguments.get("ack_risk")),
             progress=progress, folder=folder or os.getcwd())
     if tool == "publish_pages":
         return core_pages(
@@ -194,6 +200,7 @@ def _invoke(tool, arguments, progress):
         pin=(arguments.get("pin") or "") or None,
         expires=arguments.get("expires"),
         title=arguments.get("title"), desc=arguments.get("desc"),
+        ack=bool(arguments.get("ack_risk")),
         progress=progress)
 
 

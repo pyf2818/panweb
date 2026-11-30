@@ -75,12 +75,11 @@ function openLicense() {
   renderLicense();
   const key = document.getElementById("license-key");
   if (key) key.value = "";
-  document.getElementById("license-overlay").classList.add("show");
-  setTimeout(() => { if (key) key.focus(); }, 120);
+  openLayer("license-overlay", "#license-activate", document.getElementById("license-btn"));
 }
 
 function closeLicense() {
-  document.getElementById("license-overlay").classList.remove("show");
+  closeLayer("license-overlay");
 }
 
 async function activateLicenseKey() {

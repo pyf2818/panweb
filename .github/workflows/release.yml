@@ -13,12 +13,28 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            sha256: e1b27b6f634cf9c01722ebae87be0b08c98a21e5b123edbdf3a0e7bf4b57e0ee
+          - runner: macos-15-intel
+            arch: x86_64
+            sha256: c55a43ea4ca3fb290053f13dd5052929235a99d77ad88992fe10796a17302909
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - name: Restore embedded Python runtime
+        uses: actions/cache@v4
+        with:
+          path: .cache/python-*
+          key: python-3.11.18-20261123-${{ matrix.arch }}-${{ matrix.sha256 }}
 
       - name: Check tag matches PANWEB_VERSION
         run: |
@@ -37,19 +53,43 @@ jobs:
 
       - name: Tests and UI consistency
         run: |
+          export PANWEB_TEST_RUNTIME="$PWD/.cache/python-3.11.18-${{ matrix.arch }}"
+          python3 tools/build_python_runtime.py --out "$PANWEB_TEST_RUNTIME"
           python3 -m compileall -q -x '/\._' src tools tests
           python3 -m unittest discover -s tests
           python3 tools/build_ui.py --check
 
-      - name: Build zipapp and dmg
+      - name: Build zipapp and self-contained DMG
+        env:
+          PANWEB_SIGN_IDENTITY: ${{ secrets.PANWEB_SIGN_IDENTITY }}
+          PANWEB_NOTARY_PROFILE: ${{ secrets.PANWEB_NOTARY_PROFILE }}
         run: |
-          python3 tools/build_zipapp.py --out dist/panweb.pyz
+          if [ "${{ matrix.arch }}" = arm64 ]; then
+            python3 tools/build_zipapp.py --out dist/panweb.pyz
+          fi
           python3 tools/build_dmg.py --out dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
 
       - name: Write SHA256SUMS
         run: |
           cd dist
-          shasum -a 256 panweb.pyz panweb-*.dmg > SHA256SUMS
+          sha256sum panweb.pyz panweb-*.dmg > SHA256SUMS
           cat SHA256SUMS
 
       - name: Publish GitHub Release
@@ -65,13 +105,12 @@ jobs:
               --title "$tag" --generate-notes
           fi
 
-      - name: Summarize signing state
+      - name: Summarize release
         run: |
           {
             echo "### Release $GITHUB_REF_NAME"
             echo
-            echo "产物：dmg、pyz、SHA256SUMS（update 会按清单校验）"
-            echo
-            echo "若构建时未设置 Developer ID 证书，dmg/App 为 ad-hoc 签名；"
-            echo "对外正式发布前需要在 macOS 构建机上配置签名与公证。"
+            echo "产物：arm64/x86_64 自包含 DMG、跨平台 pyz、SHA256SUMS。"
+            echo "App 内置 CPython 3.11.18 与同架构 cloudflared，不依赖系统 Python。"
+            echo "正式签名使用 Developer ID；公证失败会中止发布。"
           } >> "$GITHUB_STEP_SUMMARY"

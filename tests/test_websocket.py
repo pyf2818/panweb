@@ -78,7 +78,7 @@ class EchoWsServer:
         self.sock = socket.socket()
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind(("127.0.0.1", 0))
-        self.sock.listen(4)
+        self.sock.listen(128)
         self.port = self.sock.getsockname()[1]
         self.upgraded = []
         self.running = True

@@ -1,288 +1,250 @@
-// ---------- 新建应用：中栏就地表单（不再弹独立模态） ----------
-let pubTab = "port";
-let pubDefaults = null;
-let pubPoll = null;
+// ---------- 发布任务：跨视图轮询、幂等提交与可恢复状态 ----------
+function pubTaskBusy() {
+  return !!pubTask && PUB_BUSY_STATES.includes(pubTask.state);
+}
 
-function openPublish(tab) {
-  if (STATE && STATE.license && STATE.license.activation_required) {
-    toast("试用已结束，请先激活买断版", false);
-    openLicense();
-    return;
+const PUB_POLL_TIMEOUT_MS = 20 * 60 * 1000;
+
+function pubRequestId() {
+  if (window.crypto && typeof window.crypto.randomUUID === "function")
+    return window.crypto.randomUUID();
+  return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" +
+    Math.random().toString(36).slice(2);
+}
+
+function renderPubTask() {
+  const bar = document.getElementById("pub-taskbar");
+  if (!bar) return;
+  bar.hidden = !pubTask;
+  if (!pubTask) return;
+  const task = pubTask;
+  const text = document.getElementById("pub-taskbar-text");
+  const action = document.getElementById("pub-taskbar-action");
+  const close = document.getElementById("pub-taskbar-close");
+  bar.dataset.state = task.state;
+  if (task.state === "preparing") text.textContent = "正在准备发布内容…";
+  else if (task.state === "submitting")
+    text.textContent = task.submitError ? "提交结果未确认，可安全重试" : "正在提交发布任务…";
+  else if (task.state === "running") text.textContent = task.label + " · " + (task.step || "处理中…");
+  else if (task.state === "succeeded") text.textContent = task.label + " · 已完成";
+  else if (task.state === "lost") text.textContent = task.label + " · 控制台重启后任务状态丢失";
+  else text.textContent = task.label + " · 失败";
+  action.hidden = false;
+  action.textContent = task.state === "submitting" && task.submitError ? "重试提交"
+    : task.mode === "form" ? "查看进度" : "查看结果";
+  close.hidden = pubTaskBusy();
+  const cancel = document.getElementById("pub-cancel");
+  if (cancel) cancel.textContent = pubTaskBusy() ? "返回（后台继续）" : "取消";
+  const back = document.getElementById("stage-back");
+  if (back) back.textContent = pubTaskBusy() ? "返回（后台继续）" : "返回预览";
+}
+
+function showPublishTask() {
+  if (!pubTask) return;
+  switchPage("apps");
+  if (pubTask.mode === "form") {
+    pubTab = pubTask.tab;
+    switchTab(pubTab, true);
+    openStageCreate();
+    renderPubFeedback(pubTask);
+  } else {
+    renderBackgroundPubTask(pubTask);
   }
-  pubTab = tab || "port";
-  switchTab(pubTab);
-  document.getElementById("in-name").value = "";
-  document.getElementById("in-title").value = "";
-  document.getElementById("in-desc").value = "";
-  document.getElementById("in-port").value = "";
-  document.getElementById("in-folder").value = "";
-  document.getElementById("in-project").value = "";
-  document.getElementById("in-pin").value = "";
-  document.getElementById("in-share").checked = true;
-  document.getElementById("in-exp").value = "";
-  document.getElementById("in-files").value = "";
-  document.getElementById("in-cloudfolder").value = "";
-  document.getElementById("detect-line").className = "detect-line";
-  selPort = null; selPortRisky = null; detected = null;
+}
+
+function dismissPubTask() {
+  if (!pubTask || pubTaskBusy()) return;
+  pubTask = null;
+  setCommandBusy(commandBusy);
+  renderPubTask();
   resetPubFeedback();
-  updateRisk();
-  openStageCreate(pubTab);
-  loadPublishOptions();
-  setTimeout(() => {
-    const el = pubTab === "port" ? "in-port" : pubTab === "pages" ? "in-folder"
-      : pubTab === "cloud" ? "in-cloudfolder" : "in-project";
-    const input = document.getElementById(el);
-    if (input) input.focus();
-  }, 120);
 }
-function closePublish() {
-  if (pubPoll) { clearInterval(pubPoll); pubPoll = null; }
-  stageBack();
+
+function createPubTask(state, options) {
+  const task = Object.assign({
+    state, requestId: pubRequestId(), jobId: null, step: "准备中…", steps: [],
+    error: null, submitError: null, inFlight: false, result: null
+  }, options || {});
+  pubTask = task;
+  setCommandBusy(commandBusy);
+  renderPubTask();
+  return task;
 }
-function resetPubFeedback() {
-  const btn = document.getElementById("pub-btn");
-  if (btn) {
-    btn.disabled = false;
-    btn.textContent = pubTab === "project" ? "启动并发布"
-      : pubTab === "cloud" ? "上传并托管" : "发布";
+
+async function startPublishJob(path, body, options) {
+  if (pubTaskBusy()) { showPublishTask(); return false; }
+  const task = createPubTask("submitting", Object.assign({}, options, {path, body}));
+  if (task.mode === "form") renderPubFeedback(task);
+  else renderBackgroundPubTask(task);
+  return submitPublishTask(task);
+}
+
+async function retryPubTask() {
+  if (!pubTask || (pubTask.state !== "submitting" && pubTask.state !== "preparing") ||
+      !pubTask.submitError) return;
+  return submitPublishTask(pubTask);
+}
+
+async function submitPublishTask(task) {
+  if (!currentPubTask(task) || task.inFlight || task.state === "running") return false;
+  task.inFlight = true;
+  task.submitError = null;
+  task.state = "submitting";
+  task.step = "正在提交…";
+  setCommandBusy(commandBusy);
+  renderPubTask();
+  if (task.mode === "form") renderPubFeedback(task);
+  else renderBackgroundPubTask(task);
+  const payload = Object.assign({}, task.body, {async: true, request_id: task.requestId});
+  const d = await api(task.path, payload);
+  task.inFlight = false;
+  if (!currentPubTask(task)) return false;
+  if (!d.ok) {
+    if (d.error && d.error.type === "network") {
+      task.submitError = d.error;
+      task.step = "连接中断，等待重试";
+      renderPubTask();
+      if (task.mode === "form") renderPubFeedback(task);
+      else renderBackgroundPubTask(task);
+      return false;
+    }
+    finishPubTask(task, "failed", d.error || {message: "发布任务未能启动"});
+    return false;
   }
+  if (!d.data || !d.data.job) {
+    finishPubTask(task, "succeeded", null, d.data || {});
+    return true;
+  }
+  task.jobId = d.data.job;
+  task.state = "running";
+  task.step = "任务已启动";
+  setCommandBusy(commandBusy);
+  renderPubTask();
+  if (task.mode === "form") renderPubFeedback(task);
+  else renderBackgroundPubTask(task);
+  return pollPublish(task);
+}
+
+function currentPubTask(task) {
+  return !!task && !["succeeded", "failed", "lost", "cancelled"].includes(task.state);
+}
+
+async function pollPublish(task) {
+  const startedAt = Date.now();
+  let failures = 0;
+  while (currentPubTask(task)) {
+    const d = await api("/api/job?id=" + encodeURIComponent(task.jobId));
+    if (!currentPubTask(task)) return false;
+    if (!d.ok) {
+      const err = d.error || {};
+      if (err.type === "not_found") {
+        finishPubTask(task, "lost", {message: err.message || "任务状态已丢失",
+          hint: "控制台可能已重启；请检查应用状态后再决定是否重新发布。"});
+        return false;
+      }
+      failures += 1;
+      task.step = "连接中断，正在重连（" + failures + "）…";
+      renderPubTask();
+      if (task.mode === "form") showPubProgress(task);
+      else renderBackgroundPubTask(task);
+      await sleep(Math.min(1000 * Math.pow(2, failures - 1), 15000));
+      continue;
+    }
+    failures = 0;
+    if (Date.now() - startedAt > PUB_POLL_TIMEOUT_MS) {
+      finishPubTask(task, "failed", {message: "任务处理超时",
+        hint: "发布任务长时间没有完成；请检查应用状态后重试。"});
+      return false;
+    }
+    const job = d.data || {};
+    task.step = job.step || task.step;
+    task.steps = Array.isArray(job.steps) ? job.steps.slice() : task.steps;
+    task.done = !!job.done;
+    renderPubTask();
+    if (task.mode === "form") showPubProgress(task);
+    else renderBackgroundPubTask(task);
+    if (!job.done) {
+      await sleep(700);
+      continue;
+    }
+    if (job.ok) finishPubTask(task, "succeeded", null, job.result || {});
+    else finishPubTask(task, "failed", job.error || {message: "发布失败"});
+    return !!job.ok;
+  }
+  return false;
+}
+
+function finishPubTask(task, state, error, result) {
+  if (!currentPubTask(task)) return;
+  task.state = state;
+  task.error = error;
+  task.result = result || null;
+  task.inFlight = false;
+  if (pubTask === task) {
+    setCommandBusy(commandBusy);
+    renderPubTask();
+  }
+  if (state === "succeeded") {
+    if (task.mode === "form") pubDone(task, task.result || {});
+    else if (task.onSuccess) task.onSuccess(task.result || {}, task);
+  } else {
+    if (task.mode === "form") renderPubFeedback(task);
+    else {
+      renderBackgroundPubTask(task);
+      if (task.onError) task.onError(task.error || {}, task);
+    }
+  }
+}
+
+function renderBackgroundPubTask(task) {
+  if (task.state === "failed" || task.state === "lost") {
+    const err = task.error || {};
+    return addError(err.message || "任务失败", err.hint || "可查看应用状态后重试");
+  }
+  stageNote('<span class="sn-step">◌ ' + esc(task.label || "发布任务") + " · " +
+    esc(task.step || "处理中…") + "</span>");
+  announce(task.label + "，" + (task.step || "处理中"));
+}
+
+function renderPubFeedback(task) {
+  const btn = document.getElementById("pub-btn");
+  if (!btn || !task) return;
   hidePubError();
   const box = document.getElementById("pub-progress");
-  if (box) { box.hidden = true; document.getElementById("pub-steps").innerHTML = ""; }
-}
-function hidePubError() {
-  const box = document.getElementById("pub-error");
-  if (box) { box.hidden = true; box.innerHTML = ""; }
-}
-function switchTab(tab) {
-  pubTab = tab;
-  ["port", "pages", "project", "cloud"].forEach(t =>
-    document.getElementById("tab-" + t).classList.toggle("active", t === tab));
-  document.getElementById("pane-port").style.display = tab === "port" ? "" : "none";
-  document.getElementById("pane-pages").style.display = tab === "pages" ? "" : "none";
-  document.getElementById("pane-project").style.display = tab === "project" ? "" : "none";
-  document.getElementById("pane-cloud").style.display = tab === "cloud" ? "" : "none";
-  document.getElementById("pin-field").style.display = tab === "cloud" ? "none" : "";
-  document.getElementById("title-field").style.display = tab === "cloud" ? "none" : "";
-  document.getElementById("desc-field").style.display = tab === "cloud" ? "none" : "";
-  document.getElementById("share-line").style.display = tab === "cloud" ? "none" : "flex";
-  document.getElementById("share-hint").style.display = tab === "cloud" ? "none" : "";
-  document.getElementById("in-share").disabled = tab === "pages";
-  if (tab === "pages") document.getElementById("in-share").checked = true;
-  document.getElementById("share-hint").textContent = tab === "pages"
-    ? "文件夹发布默认经由内置代理，分享页与访问统计自动开启。"
-    : "分享链接会先展示应用名、说明、有效期和口令入口；取消勾选则直连发布（更快，但无统计）。";
-  document.getElementById("in-exp").closest(".field").style.display = tab === "cloud" ? "none" : "";
-  document.getElementById("pub-btn").textContent =
-    tab === "project" ? "启动并发布" : tab === "cloud" ? "上传并托管" : "发布";
-  updateRisk();
-}
-async function loadPublishOptions() {
-  const list = document.getElementById("cand-list");
-  if (pubTab === "port") list.innerHTML = '<div class="feed-empty">扫描中…</div>';
-  const d = await api("/api/publish-defaults");
-  if (!d.ok) {
-    if (pubTab === "port")
-      list.innerHTML = '<div class="feed-empty">扫描失败，可直接输入端口</div>';
-    applyStoredDefaults({});
-    return;
+  if (box) box.hidden = true;
+  btn.disabled = pubTaskBusy();
+  btn.textContent = task.tab === "project" ? "启动并发布"
+    : task.tab === "cloud" ? "上传并托管" : "发布";
+  if (task.state === "submitting" && task.submitError) {
+    pubFail(task.submitError, true);
+  } else if (task.state === "preparing" || task.state === "submitting" || task.state === "running") {
+    showPubProgress(task);
+    btn.textContent = task.state === "preparing" ? "正在读取文件…"
+      : task.state === "submitting" ? "正在提交…" : (task.step || "处理中…");
+  } else if (task.state === "failed" || task.state === "lost") {
+    pubFail(task.error || {message: "任务状态丢失"}, false);
   }
-  const defaults = d.data.defaults || {};
-  applyStoredDefaults(defaults);
-  if (pubTab === "port") renderCandidates(d.data.candidates || [], defaults);
-}
-function applyStoredDefaults(d) {
-  pubDefaults = d || {};
-  const exp = document.getElementById("in-exp");
-  if (exp && !exp.value) exp.value = pubDefaults.expires || "";
-  if (pubTab !== "pages")
-    document.getElementById("in-share").checked = pubDefaults.share !== false;
-  const folder = document.getElementById("in-folder");
-  const project = document.getElementById("in-project");
-  if (folder && !folder.value && pubDefaults.last_folder) folder.value = pubDefaults.last_folder;
-  if (project && !project.value && pubDefaults.last_project) project.value = pubDefaults.last_project;
-  const bits = [];
-  if (pubDefaults.last_port) bits.push("上次端口 " + pubDefaults.last_port);
-  if (pubDefaults.expires) bits.push("上次有效期 " + pubDefaults.expires);
-  const note = document.getElementById("pub-smart");
-  if (bits.length) {
-    note.textContent = "已按上次设置预填：" + bits.join(" · ") + "（可随时改）";
-    note.hidden = false;
-  } else {
-    note.hidden = true;
-  }
-}
-function renderCandidates(cands, defaults) {
-  const list = document.getElementById("cand-list");
-  if (!cands.length) {
-    list.innerHTML = '<div class="feed-empty">没有发现正在运行的应用<br>可先在本地启动项目，或到「启动项目」让 panweb 替你启动</div>';
-    return;
-  }
-  list.innerHTML = cands.map(c =>
-    '<div class="cand" data-port="' + c.port + '" data-risky="' + esc(c.risky || "") + '" onclick="selCand(this)">' +
-    '<span class="c-port">' + c.port + '</span><span class="c-title">' + esc(c.title) + '</span>' +
-    '<span class="c-proc">' + esc(c.process || "") + '</span>' +
-    (c.published ? '<span class="c-risk" style="color:var(--accent);background:var(--accent-soft)">已发布</span>' : '') +
-    (c.risky ? '<span class="c-risk">⚠ 高危</span>' : '') + '</div>').join("");
-  // 少一步：上次用过的端口还在，或只有一个未发布候选，就直接选中
-  const previous = Number(defaults && defaults.last_port);
-  const fresh = cands.filter(c => !c.published);
-  const pick = cands.find(c => c.port === previous) || (fresh.length === 1 ? fresh[0] : null);
-  if (pick) {
-    const el = list.querySelector('.cand[data-port="' + pick.port + '"]');
-    if (el) selCand(el);
-  }
-}
-function selCand(el) {
-  document.querySelectorAll(".cand").forEach(x => x.classList.remove("sel"));
-  el.classList.add("sel");
-  selPort = el.dataset.port;
-  selPortRisky = el.dataset.risky || null;
-  document.getElementById("in-port").value = selPort;
-  updateRisk();
-}
-function updateRisk() {
-  const warn = document.getElementById("risk-warn");
-  const check = document.getElementById("risk-check");
-  const risky = pubTab === "port" ? selPortRisky : null;
-  if (risky) {
-    warn.textContent = "⚠ " + risky;
-    warn.classList.add("show");
-    check.style.display = "flex";
-  } else {
-    warn.classList.remove("show");
-    check.style.display = "none";
-    document.getElementById("risk-ack").checked = false;
-  }
-}
-
-// 项目识别
-async function detectProject() {
-  const folder = document.getElementById("in-project").value.trim();
-  const line = document.getElementById("detect-line");
-  if (!folder) return;
-  line.className = "detect-line show warn";
-  line.textContent = "识别中…";
-  const d = await api("/api/detect?folder=" + encodeURIComponent(folder));
-  if (!d.ok) {
-    line.className = "detect-line show err";
-    line.textContent = d.error ? d.error.message : "识别失败";
-    detected = null;
-    return;
-  }
-  detected = d.data;
-  if (detected.type === "static" || detected.type === "node") {
-    line.className = "detect-line show ok";
-    line.textContent = "✓ " + detected.detail + "，可以直接启动并发布";
-  } else {
-    line.className = "detect-line show warn";
-    line.textContent = "△ " + detected.detail;
-  }
-}
-let detectTimer = null;
-document.addEventListener("input", e => {
-  if (e.target && e.target.id === "in-project") {
-    clearTimeout(detectTimer);
-    detectTimer = setTimeout(detectProject, 700);
-  }
-});
-
-async function doPublish() {
-  const btn = document.getElementById("pub-btn");
-  const pin = document.getElementById("in-pin").value.trim() || null;
-  const expires = document.getElementById("in-exp").value || null;
-  const share = document.getElementById("in-share").checked;
-  const title = document.getElementById("in-title").value.trim() || null;
-  const desc = document.getElementById("in-desc").value.trim() || null;
-  let path, body;
-  if (pubTab === "port") {
-    const port = parseInt(document.getElementById("in-port").value, 10);
-    if (!port) {
-      // 留空不拦：服务端会挑上次端口或唯一候选；拿不准时会直接告诉我们
-      body = {port: null, name: document.getElementById("in-name").value.trim() || null, pin, expires, share, title, desc};
-      path = "/api/publish";
-    } else {
-      if (selPortRisky && String(port) === String(selPort) && !document.getElementById("risk-ack").checked)
-        return toast("请先勾选「我了解风险」", false);
-      body = {port, name: document.getElementById("in-name").value.trim() || null, pin, expires, share, title, desc};
-      path = "/api/publish";
-    }
-  } else if (pubTab === "pages") {
-    const folder = document.getElementById("in-folder").value.trim();
-    if (!folder) return toast("请输入文件夹路径", false);
-    body = {folder, name: document.getElementById("in-name").value.trim() || null, pin, expires, share: true, title, desc};
-    path = "/api/pages";
-  } else if (pubTab === "cloud") {
-    const fileEl = document.getElementById("in-files");
-    const folder = document.getElementById("in-cloudfolder").value.trim();
-    const name = document.getElementById("in-name").value.trim() || null;
-    if (fileEl.files && fileEl.files.length) {
-      btn.disabled = true;
-      btn.innerHTML = '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><path d="M21 12a9 9 0 11-6.2-8.56"/></svg> 上传中…';
-      const files = [];
-      for (const f of fileEl.files) {
-        const buf = await f.arrayBuffer();
-        let bin = "";
-        const bytes = new Uint8Array(buf);
-        for (let i = 0; i < bytes.length; i += 0x8000)
-          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-        files.push({path: f.name, content_b64: btoa(bin)});
-      }
-      body = {name, files};
-      path = "/api/host-upload";
-    } else if (folder) {
-      body = {path: folder, name};
-      path = "/api/host";
-    } else {
-      return toast("请选择文件或填写文件夹路径", false);
-    }
-  } else {
-    const folder = document.getElementById("in-project").value.trim();
-    if (!folder) return toast("请输入项目文件夹路径", false);
-    if (detected && (detected.type === "python" || detected.type === "unknown"))
-      return toast(detected.detail, false);
-    body = {folder, name: document.getElementById("in-name").value.trim() || null,
-            share, pin, expires, title, desc};
-    path = "/api/run";
-  }
-  hidePubError();
-  btn.disabled = true;
-  const spin = '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><path d="M21 12a9 9 0 11-6.2-8.56"/></svg> ';
-  if (pubTab === "cloud") {
-    btn.innerHTML = spin + "上传并部署中…（约 30-60 秒）";
-    const d = await api(path, body);
-    if (!d.ok) return pubFail(d.error);
-    return pubDone(d.data);
-  }
-  const first = pubTab === "project" ? "准备启动项目…" : "准备发布…";
-  showPubProgress({step: first, steps: [first], done: false});
-  btn.innerHTML = spin + esc(first);
-  // 慢动作异步跑：先拿 job id，再轮询步骤；失败时保留表单，方便直接重试
-  const d = await api(path, Object.assign({}, body, {async: true}));
-  if (!d.ok) return pubFail(d.error);
-  if (!d.data.job) return pubDone(d.data);
-  await pollPublish(d.data.job, btn, spin);
 }
 
 function showPubProgress(job) {
   const box = document.getElementById("pub-progress");
   const steps = job.steps || [];
+  const wasHidden = box.hidden;
   document.getElementById("pub-step").textContent = job.step || "准备中…";
   box.hidden = false;
   box.classList.toggle("done", !!job.done);
-  // 头部已经显示当前步骤，列表只留走过的路径，避免同一句出现两遍
   const done = job.done ? steps : steps.slice(0, -1);
   document.getElementById("pub-steps").innerHTML = done.map(s =>
     '<li class="done">' + esc(s) + '</li>').join("");
-  revealFeedback(box);
+  if (wasHidden) revealFeedback(box);
 }
 function revealFeedback(box) {
   if (!box || box.hidden) return;
   try { box.scrollIntoView({block: "center", behavior: "smooth"}); } catch (e) {}
 }
-function pubFail(err) {
+function pubFail(err, submitRetry) {
   const btn = document.getElementById("pub-btn");
-  btn.disabled = false;
+  btn.disabled = pubTaskBusy();
   btn.textContent = pubTab === "project" ? "启动并发布" : pubTab === "cloud" ? "上传并托管" : "发布";
   const box = document.getElementById("pub-error");
   const msg = err && err.message ? err.message : "发布失败";
@@ -291,47 +253,20 @@ function pubFail(err) {
     ? '<button class="btn btn-sm" onclick="switchTab(\'project\')">去启动项目</button>' +
       '<button class="btn btn-sm" onclick="switchTab(\'port\');loadPublishOptions()">重新扫描</button>'
     : "";
+  const retry = submitRetry ? "retryPubTask()" : "doPublish()";
   box.innerHTML = '<div class="pe-title">' + esc(msg) + '</div>' +
     (hint ? '<div class="pe-hint">' + esc(hint) + '</div>' : "") +
-    '<div class="pe-actions"><button class="btn btn-sm btn-primary" onclick="doPublish()">重试</button>' + extra + '</div>';
+    '<div class="pe-actions"><button class="btn btn-sm btn-primary" onclick="' + retry + '">重试</button>' + extra + '</div>';
   box.hidden = false;
   document.getElementById("pub-progress").hidden = true;
   revealFeedback(box);
 }
-function pubDone(data) {
-  if (pubPoll) { clearInterval(pubPoll); pubPoll = null; }
-  // 口令只作为当次请求参数，成功后立即清空表单字段
+function pubDone(task, data) {
+  if (!task || task.state !== "succeeded" || task.mode !== "form") return;
   const pinEl = document.getElementById("in-pin");
   if (pinEl) pinEl.value = "";
   const entryId = data && (data.id || (data.entry && data.entry.id)) || null;
   stageBack();
-  toast("已发布：" + (data.share_url || data.url));
+  toast("已发布：" + (data.share_url || data.url || entryId || "完成"));
   stageAfterPublish(entryId, data);
-}
-function pollPublish(jobId, btn, spin) {
-  return new Promise(resolve => {
-    const tick = async () => {
-      const d = await api("/api/job?id=" + encodeURIComponent(jobId));
-      if (!d.ok) {
-        pubFail(d.error || {message: "任务状态丢失，请重试"});
-        return resolve(false);
-      }
-      const job = d.data;
-      showPubProgress(job);
-      if (!job.done) {
-        btn.innerHTML = spin + esc(job.step || "处理中…");
-        return;
-      }
-      if (pubPoll) { clearInterval(pubPoll); pubPoll = null; }
-      if (job.ok) {
-        pubDone(job.result || {});
-      } else {
-        pubFail(job.error || {message: "发布失败"});
-      }
-      resolve(!!job.ok);
-    };
-    if (pubPoll) clearInterval(pubPoll);
-    pubPoll = setInterval(tick, 600);
-    tick();
-  });
 }
